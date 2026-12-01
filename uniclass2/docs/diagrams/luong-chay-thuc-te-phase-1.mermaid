@@ -1,0 +1,80 @@
+sequenceDiagram
+    autonumber
+    actor HS as Học sinh
+    participant SP as Hệ thống sản phẩm
+    participant LPS as LPS
+    participant LE as Learning Engine
+    participant CMS as CMS
+    actor HL as Team Học liệu
+
+    rect rgba(179, 68, 108, 0.10)
+    Note over HS,HL: 0. Chuẩn bị học liệu
+    HL->>CMS: Nhập liệu câu hỏi, đáp án nhiễu, lời giải
+    HL->>CMS: Gắn KC, dạng lỗi, ánh xạ đáp án nhiễu
+    CMS->>LE: Đồng bộ câu hỏi gắn KC
+    LE->>LE: Lưu ngân hàng câu hỏi gắn KC
+    end
+
+    rect rgba(47, 111, 219, 0.08)
+    Note over HS,HL: 1. Quan sát
+    SP->>LE: Lấy câu hỏi
+    LE-->>SP: Câu hỏi gắn KC
+    SP->>HS: Giao bài (pre-class, live, BTVN)
+    HS->>SP: Gửi câu trả lời
+    SP->>LPS: Phát sự kiện học tập
+    LPS->>LPS: Thu thập, chuẩn hóa, gắn KC và ngữ cảnh
+    LPS->>LPS: Lưu nhật ký quan sát (HS × KC × thời gian)
+    end
+
+    rect rgba(194, 65, 12, 0.08)
+    Note over HS,HL: 2. Chẩn đoán
+    LPS->>LE: Báo có sự kiện mới
+    LE->>LPS: Đọc nhật ký quan sát
+    LPS-->>LE: Dữ liệu HS × KC × thời gian
+    LE->>LE: Kiểm tra lượt làm bài hợp lệ
+    alt Nghi gián đoạn (GĐ)
+        LE->>SP: Yêu cầu giao làm lại
+        SP->>HS: Giao lại bài (quay lại Quan sát)
+    else Hợp lệ
+        LE->>LE: Xác định KC gặp khó, tổ hợp lỗi, mức tin cậy
+        alt Tin cậy thấp
+            LE->>SP: Yêu cầu giao thêm câu hỏi
+            SP->>HS: Giao câu hỏi (quay lại Quan sát)
+        else Tin cậy vừa
+            LE->>SP: Đẩy 1 câu hỏi xác minh
+            SP->>HS: Hiển thị câu hỏi xác minh
+            HS->>SP: Trả lời câu hỏi xác minh
+            SP->>LPS: Phát sự kiện (quay lại Quan sát)
+        else Tin cậy cao
+            LE->>LE: Lưu bản ghi HS × KC × Tổ hợp lỗi
+        end
+    end
+    end
+
+    rect rgba(30, 138, 102, 0.08)
+    Note over HS,HL: 3. Can thiệp
+    LE->>LE: Chọn gói can thiệp theo tổ hợp lỗi
+    LE->>SP: Gửi gói can thiệp
+    SP->>HS: Hiển thị gói can thiệp
+    HS->>SP: Thực hiện gói can thiệp
+    SP->>LPS: Phát sự kiện hoàn thành gói
+    LPS->>LPS: Ghi nhận mức hoàn thành
+    LPS->>LE: Báo đã hoàn thành gói
+    end
+
+    rect rgba(122, 79, 214, 0.08)
+    Note over HS,HL: 4. Kiểm chứng
+    LE->>LE: Chờ một khoảng thời gian, chọn nhiệm vụ khác bài đã luyện
+    LE->>SP: Giao nhiệm vụ kiểm chứng
+    SP->>HS: Hiển thị nhiệm vụ, không gợi ý
+    HS->>SP: Tự làm nhiệm vụ kiểm chứng
+    SP->>LPS: Phát sự kiện kết quả
+    LPS->>LPS: Lưu kết quả kiểm chứng
+    LPS->>LE: Báo kết quả kiểm chứng
+    LE->>LE: Kiểm tra đạt ngưỡng và đủ chuỗi 4 khâu
+    alt Đạt
+        LE->>LE: Ghi nhận đủ điều kiện sinh câu tiến bộ
+    else Chưa đạt
+        LE->>LE: Chẩn đoán lại (quay lại xác định tổ hợp lỗi)
+    end
+    end

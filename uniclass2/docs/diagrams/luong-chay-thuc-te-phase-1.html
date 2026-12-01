@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Luồng chạy thực tế Phase 1 – Câu tiến bộ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#EEF1F5; --paper:#FFFFFF; --ink:#1C2633; --muted:#5B6878; --rule:#D5DBE3;
+  --hs:#2F6FDB; --hs-t:#E8F0FD; --ai:#7A4FD6; --ai-t:#F1EBFD; --gv:#1E8A66; --gv-t:#E4F5EE;
+  --sys:#4A5568; --sys-t:#F4F6F8; --sp:#0B7285; --sp-t:#E3F3F6; --lps:#5F3DC4; --lps-t:#EFEBFC; --le:#C2410C; --le-t:#FDEEE6; --cms:#5C940D; --cms-t:#EEF6E2; --hl:#B3446C; --hl-t:#FCEBF2; --ph:#B86E0C; --ph-t:#FFF3E2;
+  --dec:#B7791F; --dec-t:#FFF7E3; --edge:#5B6878; --label-bg:#FFFFFF; --node:#FFFFFF; --new:#1864AB; --off-bg:#E4E7EB; --off-line:#A6AEB8; --off-ink:#8A929C;
+  color-scheme: light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html { scroll-padding-top:env(safe-area-inset-top,0px); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#12161C; --paper:#1A2029; --ink:#E6EAF0; --muted:#9AA6B5; --rule:#2E3744;
+  --hs:#7FA9F2; --hs-t:#18253A; --ai:#B39AF0; --ai-t:#221C33; --gv:#5FC9A1; --gv-t:#15291F;
+  --sys:#A7B2C0; --sys-t:#1D232C; --sp:#66C7D6; --sp-t:#13272B; --lps:#B19CF5; --lps-t:#211B33; --le:#F59E6B; --le-t:#2D1E16; --cms:#A9E34B; --cms-t:#1E2812; --hl:#EE8FB3; --hl-t:#2C1A23; --ph:#E7A955; --ph-t:#2B2214;
+  --dec:#E2B25A; --dec-t:#2B2516; --edge:#9AA6B5; --label-bg:#1A2029; --node:#222A35; --new:#74C0FC; --off-bg:#262C35; --off-line:#59626E; --off-ink:#717B88; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#12161C; --paper:#1A2029; --ink:#E6EAF0; --muted:#9AA6B5; --rule:#2E3744;
+  --hs:#7FA9F2; --hs-t:#18253A; --ai:#B39AF0; --ai-t:#221C33; --gv:#5FC9A1; --gv-t:#15291F;
+  --sys:#A7B2C0; --sys-t:#1D232C; --sp:#66C7D6; --sp-t:#13272B; --lps:#B19CF5; --lps-t:#211B33; --le:#F59E6B; --le-t:#2D1E16; --cms:#A9E34B; --cms-t:#1E2812; --hl:#EE8FB3; --hl-t:#2C1A23; --ph:#E7A955; --ph-t:#2B2214;
+  --dec:#E2B25A; --dec-t:#2B2516; --edge:#9AA6B5; --label-bg:#1A2029; --node:#222A35; --new:#74C0FC; --off-bg:#262C35; --off-line:#59626E; --off-ink:#717B88; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:"Be Vietnam Pro", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height:1.55; }
+main { max-width:1200px; margin:0 auto; padding:40px 24px 64px; }
+h1 { font-size:1.9rem; line-height:1.2; margin:0 0 8px; font-weight:700; letter-spacing:-0.01em; }
+.lede { color:var(--muted); max-width:70ch; margin:0 0 36px; }
+section { background:var(--paper); border:1px solid var(--rule); border-radius:14px; padding:24px; margin-bottom:28px; }
+h2 { font-size:1.2rem; margin:0 0 4px; }
+.sub { color:var(--muted); margin:0 0 18px; font-size:.95rem; max-width:75ch; }
+.scroll { overflow-x:auto; border-radius:10px; }
+.scroll svg { display:block; max-width:none; height:auto; }
+.scroll svg.uf { width:100%; min-width:1300px; }
+.legend { display:flex; flex-wrap:wrap; gap:10px 22px; margin:16px 0 0; padding:0; list-style:none; font-size:.85rem; color:var(--muted); }
+.legend li { display:flex; align-items:center; gap:8px; }
+.sw { width:26px; height:16px; border:1.5px solid var(--sys); background:var(--node); border-radius:4px; }
+.sw.dec { border-color:var(--dec); background:var(--dec-t); clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%); }
+.sw.data { border-style:dashed; border-radius:2px; }
+.sw.term { border-radius:8px; }
+.sw.line { border:0; height:0; border-top:2px solid var(--edge); background:none; border-radius:0; }
+.sw.dline { border:0; height:0; border-top:2px dashed var(--edge); background:none; border-radius:0; }
+table { width:100%; border-collapse:collapse; font-size:.9rem; }
+th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--rule); vertical-align:top; }
+th { font-weight:600; color:var(--muted); font-size:.82rem; }
+td.num { font-weight:700; color:var(--muted); width:3em; }
+.rule { margin-top:16px; padding:12px 14px; border-left:3px solid var(--dec); background:var(--dec-t); border-radius:6px; font-size:.92rem; }
+/* SVG */
+svg text { font-family:inherit; }
+.lane-hs{fill:var(--hs-t)} .lane-ai{fill:var(--ai-t)} .lane-gv{fill:var(--gv-t)} .lane-sys{fill:var(--sys-t)} .lane-ph{fill:var(--ph-t)} .lane-hl{fill:var(--hl-t)}
+.lanehead{fill:var(--paper); opacity:.55}
+.lanename{font-size:13px; font-weight:600; fill:var(--ink)}
+.laneline{stroke:var(--rule); stroke-width:1.5}
+.phasebar{fill:var(--paper)}
+.phaseline{stroke:var(--rule); stroke-width:1; stroke-dasharray:4 4}
+.phasename{font-size:15px; font-weight:700; fill:var(--ink)}
+.node{fill:var(--node); stroke-width:1.6}
+.n-hs{stroke:var(--hs)} .n-ai{stroke:var(--ai)} .n-gv{stroke:var(--gv)} .n-sys{stroke:var(--sys)} .n-ph{stroke:var(--ph)} .n-hl{stroke:var(--hl)}
+.node.dec{fill:var(--dec-t); stroke:var(--dec)}
+.node.data{stroke:var(--sys); stroke-dasharray:5 3}
+.node.term{stroke-width:2.4}
+.ntext{font-size:12.5px; fill:var(--ink)}
+.badge circle{fill:var(--ink)} .badge text{font-size:10.5px; font-weight:700; fill:var(--paper)}
+.edge{fill:none; stroke:var(--edge); stroke-width:1.6}
+.edge.dash{stroke-dasharray:6 4}
+.ahead{fill:var(--edge)} .ahead-off{fill:var(--off-line)} .ahead-new{fill:var(--new)}
+.edge.new{stroke:var(--new); stroke-width:2.2}
+.elabel.new rect{fill:var(--new)} .elabel.new text{fill:var(--paper)}
+.node.newnode{stroke:var(--new); stroke-width:2.2} .badge.newb circle{fill:var(--new)}
+tr.newrow td{box-shadow:inset 3px 0 0 var(--new)} tr.newrow td+td{box-shadow:none}
+.sw.new{border:0; height:0; border-top:2.5px solid var(--new); background:none; border-radius:0}
+.edge.off{stroke:var(--off-line); stroke-dasharray:3 4}
+.elabel.off rect{fill:var(--off-bg)} .elabel.off text{fill:var(--off-ink)}
+.offnode .node, .offnode .node.dec, .offnode .node.data{fill:var(--off-bg); stroke:var(--off-line); stroke-dasharray:4 3}
+.offnode .ntext{fill:var(--off-ink)} .offnode .badge circle{fill:var(--off-line)}
+tr.off td{color:var(--off-ink); background:var(--off-bg)}
+.tag{display:inline-block; margin-left:6px; padding:1px 8px; border-radius:10px; font-size:.75rem; background:var(--off-line); color:var(--paper); white-space:nowrap}
+.sw.off{background:var(--off-bg); border:1.5px dashed var(--off-line)}
+.elabel rect{fill:var(--label-bg); stroke:var(--rule)}
+.elabel text{font-size:11.5px; font-weight:600; fill:var(--ink)}
+.stage{fill:var(--node); stroke:var(--sys); stroke-width:1.6}
+.stage.prep{stroke:var(--hl); stroke-dasharray:6 3}
+.stage.last{stroke:var(--ph); stroke-width:2.4}
+.snum{font-size:15px; font-weight:700; fill:var(--muted)}
+.stitle{font-size:15px; font-weight:700; fill:var(--ink)}
+.sout{font-size:11.5px; fill:var(--muted)} .sout2{font-size:12.5px; font-weight:600; fill:var(--ink)}
+.gate{font-size:11.5px; fill:var(--ink)}
+.gatehead{font-size:12.5px; fill:var(--muted)}
+.term-end{fill:var(--node); stroke:var(--edge); stroke-dasharray:6 4}
+@media (max-width:640px) { main{padding:24px 14px 48px} section{padding:16px} h1{font-size:1.5rem} }
+
+.lane-sp{fill:var(--sp-t)} .lane-lps{fill:var(--lps-t)} .lane-le{fill:var(--le-t)} .lane-cms{fill:var(--cms-t)}
+.n-sp{stroke:var(--sp)} .n-lps{stroke:var(--lps)} .n-le{stroke:var(--le)} .n-cms{stroke:var(--cms)}
+.node.data.n-sp{stroke:var(--sp)} .node.data.n-lps{stroke:var(--lps)} .node.data.n-le{stroke:var(--le)} .n-cms{stroke:var(--cms)}
+.lanesub{font-size:11.5px; fill:var(--muted)}
+.loopband{fill:var(--paper)}
+.sys-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px}
+.sys-card{border:1px solid var(--rule); border-top:4px solid var(--c); border-radius:10px; padding:14px 16px}
+.sys-card h3{margin:0 0 6px; font-size:1rem} .sys-card p{margin:0 0 6px; font-size:.9rem; color:var(--muted)}
+.sys-card ul{margin:0; padding-left:18px; font-size:.9rem}
+</style></head>
+<body><main>
+<h1>Luồng chạy thực tế Phase 1: Câu tiến bộ</h1>
+<p class="lede">Tầng hệ thống được tách thành 4 hệ thống: Hệ thống sản phẩm, LPS, Learning Engine và CMS. Sơ đồ chỉ thể hiện các bước có làm ở Phase 1.</p>
+<section>
+<h2>Vai trò các hệ thống</h2>
+<div class="sys-grid">
+<div class="sys-card" style="--c:var(--sp)"><h3>Hệ thống sản phẩm</h3><p>Nơi học sinh truy cập.</p><ul><li>Giao bài, câu hỏi xác minh, gói can thiệp, nhiệm vụ kiểm chứng</li><li>Ghi nhận thao tác, phát sự kiện (event) học tập</li></ul></div>
+<div class="sys-card" style="--c:var(--lps)"><h3>LPS</h3><p>Dữ liệu học sinh và sự kiện học tập.</p><ul><li>Thu thập, chuẩn hóa, gắn KC và ngữ cảnh</li><li>Lưu nhật ký quan sát, mức hoàn thành, kết quả kiểm chứng</li><li>Không đưa ra kết luận</li></ul></div>
+<div class="sys-card" style="--c:var(--le)"><h3>Learning Engine</h3><p>Quản lý câu tiến bộ.</p><ul><li>Chẩn đoán: hợp lệ, tổ hợp lỗi, mức tin cậy</li><li>Chọn gói can thiệp, lên lịch kiểm chứng</li><li>Đánh giá đủ điều kiện sinh câu tiến bộ</li><li>Lưu ngân hàng câu hỏi gắn KC (đồng bộ từ CMS)</li></ul></div>
+<div class="sys-card" style="--c:var(--cms)"><h3>CMS</h3><p>Hệ thống quản lý nội dung (Content Management System) cho Team Học liệu.</p><ul><li>Nhập liệu câu hỏi, đáp án nhiễu, lời giải</li><li>Gắn KC, dạng lỗi, ánh xạ đáp án nhiễu</li><li>Đồng bộ sang Learning Engine</li></ul></div>
+</div>
+</section>
+<section>
+<h2>Swimlane luồng chạy</h2>
+<p class="sub">Mỗi bước chiếm một vị trí theo thứ tự thời gian. Kéo ngang để xem hết sơ đồ. Mũi tên nét đứt ở dải dưới cùng là vòng lặp quay lại.</p>
+<div class="scroll"><svg class="rt" viewBox="0 0 5148 936" width="5148" height="936" role="img" aria-label="Luồng chạy thực tế" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<rect x="0" y="50" width="5148" height="120" class="lane lane-hs"/>
+<rect x="0" y="50" width="140" height="120" class="lanehead"/>
+<text x="70.0" y="114.0" text-anchor="middle" class="lanename">Học sinh</text>
+<rect x="0" y="170" width="5148" height="130" class="lane lane-sp"/>
+<rect x="0" y="170" width="140" height="130" class="lanehead"/>
+<text x="70.0" y="215.0" text-anchor="middle" class="lanename">Hệ thống sản</text><text x="70.0" y="231.0" text-anchor="middle" class="lanename">phẩm</text><text x="70.0" y="247.0" text-anchor="middle" class="lanesub">(học sinh truy</text><text x="70.0" y="263.0" text-anchor="middle" class="lanesub">cập)</text>
+<line x1="0" y1="170" x2="5148" y2="170" class="laneline"/>
+<rect x="0" y="300" width="5148" height="120" class="lane lane-lps"/>
+<rect x="0" y="300" width="140" height="120" class="lanehead"/>
+<text x="70.0" y="348.0" text-anchor="middle" class="lanename">LPS</text><text x="70.0" y="364.0" text-anchor="middle" class="lanesub">(dữ liệu HS, sự</text><text x="70.0" y="380.0" text-anchor="middle" class="lanesub">kiện học tập)</text>
+<line x1="0" y1="300" x2="5148" y2="300" class="laneline"/>
+<rect x="0" y="420" width="5148" height="150" class="lane lane-le"/>
+<rect x="0" y="420" width="140" height="150" class="lanehead"/>
+<text x="70.0" y="475.0" text-anchor="middle" class="lanename">Learning</text><text x="70.0" y="491.0" text-anchor="middle" class="lanename">Engine</text><text x="70.0" y="507.0" text-anchor="middle" class="lanesub">(quản lý câu</text><text x="70.0" y="523.0" text-anchor="middle" class="lanesub">tiến bộ)</text>
+<line x1="0" y1="420" x2="5148" y2="420" class="laneline"/>
+<rect x="0" y="570" width="5148" height="120" class="lane lane-cms"/>
+<rect x="0" y="570" width="140" height="120" class="lanehead"/>
+<text x="70.0" y="618.0" text-anchor="middle" class="lanename">CMS</text><text x="70.0" y="634.0" text-anchor="middle" class="lanesub">(nhập liệu học</text><text x="70.0" y="650.0" text-anchor="middle" class="lanesub">liệu)</text>
+<line x1="0" y1="570" x2="5148" y2="570" class="laneline"/>
+<rect x="0" y="690" width="5148" height="110" class="lane lane-hl"/>
+<rect x="0" y="690" width="140" height="110" class="lanehead"/>
+<text x="70.0" y="749.0" text-anchor="middle" class="lanename">Team Học liệu</text>
+<line x1="0" y1="690" x2="5148" y2="690" class="laneline"/>
+<rect x="0" y="800" width="5148" height="136" class="loopband"/>
+<line x1="0" y1="800" x2="5148" y2="800" class="laneline"/>
+<text x="70.0" y="864" text-anchor="middle" class="lanename">Vòng lặp</text>
+<rect x="0" y="0" width="5148" height="50" class="phasebar"/>
+<line x1="140.0" y1="0" x2="140.0" y2="936" class="phaseline"/>
+<text x="570.0" y="31" text-anchor="middle" class="phasename">0. Chuẩn bị học liệu</text>
+<line x1="1000.0" y1="0" x2="1000.0" y2="936" class="phaseline"/>
+<text x="1430.0" y="31" text-anchor="middle" class="phasename">1. Quan sát</text>
+<line x1="1860.0" y1="0" x2="1860.0" y2="936" class="phaseline"/>
+<text x="2462.0" y="31" text-anchor="middle" class="phasename">2. Chẩn đoán</text>
+<line x1="3064.0" y1="0" x2="3064.0" y2="936" class="phaseline"/>
+<text x="3494.0" y="31" text-anchor="middle" class="phasename">3. Can thiệp</text>
+<line x1="3924.0" y1="0" x2="3924.0" y2="936" class="phaseline"/>
+<text x="4526.0" y="31" text-anchor="middle" class="phasename">4. Kiểm chứng</text>
+<path d="M301.0,745.0 L312.0,745.0 L312.0,630.0 L323.0,630.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M473.0,630.0 L495.0,630.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M645.0,630.0 L667.0,630.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M817.0,630.0 L828.0,630.0 L828.0,495.0 L839.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M989.0,495.0 L1000.0,495.0 L1000.0,235.0 L1011.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M1161.0,235.0 L1172.0,235.0 L1172.0,110.0 L1183.0,110.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M1333.0,110.0 L1344.0,110.0 L1344.0,235.0 L1355.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M1505.0,235.0 L1516.0,235.0 L1516.0,360.0 L1527.0,360.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M1677.0,360.0 L1699.0,360.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M1849.0,360.0 L1860.0,360.0 L1860.0,495.0 L1871.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2021.0,495.0 L2043.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2365.0,495.0 L2387.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2709.0,235.0 L2720.0,235.0 L2720.0,110.0 L2731.0,110.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M3053.0,495.0 L3075.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M3225.0,495.0 L3236.0,495.0 L3236.0,235.0 L3247.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M3397.0,235.0 L3408.0,235.0 L3408.0,110.0 L3419.0,110.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M3569.0,110.0 L3580.0,110.0 L3580.0,235.0 L3591.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M3741.0,235.0 L3752.0,235.0 L3752.0,360.0 L3763.0,360.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M3913.0,360.0 L3924.0,360.0 L3924.0,495.0 L3935.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M4085.0,495.0 L4096.0,495.0 L4096.0,235.0 L4107.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M4257.0,235.0 L4268.0,235.0 L4268.0,110.0 L4279.0,110.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M4429.0,110.0 L4440.0,110.0 L4440.0,235.0 L4451.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M4601.0,235.0 L4612.0,235.0 L4612.0,360.0 L4623.0,360.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M4773.0,360.0 L4784.0,360.0 L4784.0,495.0 L4795.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2193.0,495.0 L2215.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2462.0,475.5 L2462.0,235.0 L2559.0,235.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2537.0,495.0 L2903.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M4945.0,495.0 L4967.0,495.0" class="edge" marker-end="url(#ah3)"/>
+<path d="M2130.0,522.0 L2130.0,828 L1074.0,828 L1074.0,266.5" class="edge dash" marker-end="url(#ah3)"/>
+<path d="M2450.0,514.5 L2450.0,852 L1098.0,852 L1098.0,266.5" class="edge dash" marker-end="url(#ah3)"/>
+<path d="M2818.0,134.0 L2818.0,876 L1418.0,876 L1418.0,266.5" class="edge dash" marker-end="url(#ah3)"/>
+<path d="M4858.0,522.0 L4858.0,900 L2302.0,900 L2302.0,526.5" class="edge dash" marker-end="url(#ah3)"/>
+<rect x="151.0" y="721.0" width="150" height="48" rx="24.0" class="node term n-hl"/>
+<text class="ntext" text-anchor="middle"><tspan x="226.0" y="741.5">Soạn câu hỏi, đáp án</tspan><tspan x="226.0" y="756.5">nhiễu, lời giải</tspan></text>
+<g class="badge"><circle cx="153.0" cy="719.0" r="10"/><text x="153.0" y="723.0" text-anchor="middle">1</text></g>
+<rect x="323.0" y="613.5" width="150" height="33" rx="8" class="node n-cms"/>
+<text class="ntext" text-anchor="middle"><tspan x="398.0" y="634.0">Nhập liệu câu hỏi</tspan></text>
+<g class="badge"><circle cx="325.0" cy="611.5" r="10"/><text x="325.0" y="615.5" text-anchor="middle">2</text></g>
+<rect x="495.0" y="606.0" width="150" height="48" rx="8" class="node n-cms"/>
+<text class="ntext" text-anchor="middle"><tspan x="570.0" y="626.5">Gắn KC, dạng lỗi,</tspan><tspan x="570.0" y="641.5">ánh xạ đáp án nhiễu</tspan></text>
+<g class="badge"><circle cx="497.0" cy="604.0" r="10"/><text x="497.0" y="608.0" text-anchor="middle">3</text></g>
+<rect x="667.0" y="606.0" width="150" height="48" rx="8" class="node n-cms"/>
+<text class="ntext" text-anchor="middle"><tspan x="742.0" y="626.5">Đồng bộ sang</tspan><tspan x="742.0" y="641.5">Learning Engine</tspan></text>
+<g class="badge"><circle cx="669.0" cy="604.0" r="10"/><text x="669.0" y="608.0" text-anchor="middle">4</text></g>
+<rect x="839.0" y="471.0" width="150" height="48" rx="3" class="node data n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="914.0" y="491.5">Ngân hàng câu hỏi</tspan><tspan x="914.0" y="506.5">gắn KC</tspan></text>
+<g class="badge"><circle cx="841.0" cy="469.0" r="10"/><text x="841.0" y="473.0" text-anchor="middle">5</text></g>
+<rect x="1011.0" y="203.5" width="150" height="63" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="1086.0" y="224.0">Lấy câu hỏi, giao</tspan><tspan x="1086.0" y="239.0">bài: pre-class,</tspan><tspan x="1086.0" y="254.0">live, BTVN</tspan></text>
+<g class="badge"><circle cx="1013.0" cy="201.5" r="10"/><text x="1013.0" y="205.5" text-anchor="middle">6</text></g>
+<rect x="1183.0" y="86.0" width="150" height="48" rx="8" class="node n-hs"/>
+<text class="ntext" text-anchor="middle"><tspan x="1258.0" y="106.5">Làm bài, gửi câu trả</tspan><tspan x="1258.0" y="121.5">lời</tspan></text>
+<g class="badge"><circle cx="1185.0" cy="84.0" r="10"/><text x="1185.0" y="88.0" text-anchor="middle">7</text></g>
+<rect x="1355.0" y="203.5" width="150" height="63" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="1430.0" y="224.0">Ghi nhận lượt trả</tspan><tspan x="1430.0" y="239.0">lời, phát sự kiện</tspan><tspan x="1430.0" y="254.0">học tập</tspan></text>
+<g class="badge"><circle cx="1357.0" cy="201.5" r="10"/><text x="1357.0" y="205.5" text-anchor="middle">8</text></g>
+<rect x="1527.0" y="336.0" width="150" height="48" rx="8" class="node n-lps"/>
+<text class="ntext" text-anchor="middle"><tspan x="1602.0" y="356.5">Thu thập, chuẩn hóa,</tspan><tspan x="1602.0" y="371.5">gắn KC và ngữ cảnh</tspan></text>
+<g class="badge"><circle cx="1529.0" cy="334.0" r="10"/><text x="1529.0" y="338.0" text-anchor="middle">9</text></g>
+<rect x="1699.0" y="336.0" width="150" height="48" rx="3" class="node data n-lps"/>
+<text class="ntext" text-anchor="middle"><tspan x="1774.0" y="356.5">Nhật ký quan sát (HS</tspan><tspan x="1774.0" y="371.5">× KC × thời gian)</tspan></text>
+<g class="badge"><circle cx="1701.0" cy="334.0" r="10"/><text x="1701.0" y="338.0" text-anchor="middle">10</text></g>
+<rect x="1871.0" y="471.0" width="150" height="48" rx="8" class="node n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="1946.0" y="491.5">Nhận sự kiện mới,</tspan><tspan x="1946.0" y="506.5">đọc nhật ký từ LPS</tspan></text>
+<g class="badge"><circle cx="1873.0" cy="469.0" r="10"/><text x="1873.0" y="473.0" text-anchor="middle">11</text></g>
+<polygon points="2055.0,468.0 2181.0,468.0 2193.0,495.0 2181.0,522.0 2055.0,522.0 2043.0,495.0" class="node dec"/>
+<text class="ntext" text-anchor="middle"><tspan x="2118.0" y="491.5">Lượt làm bài hợp</tspan><tspan x="2118.0" y="506.5">lệ?</tspan></text>
+<g class="badge"><circle cx="2045.0" cy="466.0" r="10"/><text x="2045.0" y="470.0" text-anchor="middle">12</text></g>
+<rect x="2215.0" y="463.5" width="150" height="63" rx="8" class="node n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="2290.0" y="484.0">Xác định KC gặp khó,</tspan><tspan x="2290.0" y="499.0">tổ hợp lỗi, mức tin</tspan><tspan x="2290.0" y="514.0">cậy</tspan></text>
+<g class="badge"><circle cx="2217.0" cy="461.5" r="10"/><text x="2217.0" y="465.5" text-anchor="middle">13</text></g>
+<polygon points="2399.0,475.5 2525.0,475.5 2537.0,495.0 2525.0,514.5 2399.0,514.5 2387.0,495.0" class="node dec"/>
+<text class="ntext" text-anchor="middle"><tspan x="2462.0" y="499.0">Mức tin cậy?</tspan></text>
+<g class="badge"><circle cx="2389.0" cy="473.5" r="10"/><text x="2389.0" y="477.5" text-anchor="middle">14</text></g>
+<rect x="2559.0" y="218.5" width="150" height="33" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="2634.0" y="239.0">Đẩy câu hỏi xác minh</tspan></text>
+<g class="badge"><circle cx="2561.0" cy="216.5" r="10"/><text x="2561.0" y="220.5" text-anchor="middle">15</text></g>
+<rect x="2731.0" y="86.0" width="150" height="48" rx="8" class="node n-hs"/>
+<text class="ntext" text-anchor="middle"><tspan x="2806.0" y="106.5">Trả lời 1 câu hỏi</tspan><tspan x="2806.0" y="121.5">xác minh</tspan></text>
+<g class="badge"><circle cx="2733.0" cy="84.0" r="10"/><text x="2733.0" y="88.0" text-anchor="middle">16</text></g>
+<rect x="2903.0" y="471.0" width="150" height="48" rx="3" class="node data n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="2978.0" y="491.5">Bản ghi HS × KC × Tổ</tspan><tspan x="2978.0" y="506.5">hợp lỗi</tspan></text>
+<g class="badge"><circle cx="2905.0" cy="469.0" r="10"/><text x="2905.0" y="473.0" text-anchor="middle">17</text></g>
+<rect x="3075.0" y="471.0" width="150" height="48" rx="8" class="node n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="3150.0" y="491.5">Chọn gói can thiệp</tspan><tspan x="3150.0" y="506.5">theo tổ hợp</tspan></text>
+<g class="badge"><circle cx="3077.0" cy="469.0" r="10"/><text x="3077.0" y="473.0" text-anchor="middle">18</text></g>
+<rect x="3247.0" y="211.0" width="150" height="48" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="3322.0" y="231.5">Hiển thị gói can</tspan><tspan x="3322.0" y="246.5">thiệp cho học sinh</tspan></text>
+<g class="badge"><circle cx="3249.0" cy="209.0" r="10"/><text x="3249.0" y="213.0" text-anchor="middle">19</text></g>
+<rect x="3419.0" y="86.0" width="150" height="48" rx="8" class="node n-hs"/>
+<text class="ntext" text-anchor="middle"><tspan x="3494.0" y="106.5">Thực hiện gói can</tspan><tspan x="3494.0" y="121.5">thiệp</tspan></text>
+<g class="badge"><circle cx="3421.0" cy="84.0" r="10"/><text x="3421.0" y="88.0" text-anchor="middle">20</text></g>
+<rect x="3591.0" y="211.0" width="150" height="48" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="3666.0" y="231.5">Phát sự kiện hoàn</tspan><tspan x="3666.0" y="246.5">thành gói</tspan></text>
+<g class="badge"><circle cx="3593.0" cy="209.0" r="10"/><text x="3593.0" y="213.0" text-anchor="middle">21</text></g>
+<rect x="3763.0" y="336.0" width="150" height="48" rx="8" class="node n-lps"/>
+<text class="ntext" text-anchor="middle"><tspan x="3838.0" y="356.5">Ghi nhận mức hoàn</tspan><tspan x="3838.0" y="371.5">thành</tspan></text>
+<g class="badge"><circle cx="3765.0" cy="334.0" r="10"/><text x="3765.0" y="338.0" text-anchor="middle">22</text></g>
+<rect x="3935.0" y="463.5" width="150" height="63" rx="8" class="node n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="4010.0" y="484.0">Lên lịch kiểm chứng</tspan><tspan x="4010.0" y="499.0">sau một khoảng thời</tspan><tspan x="4010.0" y="514.0">gian, chọn nhiệm vụ</tspan></text>
+<g class="badge"><circle cx="3937.0" cy="461.5" r="10"/><text x="3937.0" y="465.5" text-anchor="middle">23</text></g>
+<rect x="4107.0" y="211.0" width="150" height="48" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="4182.0" y="231.5">Giao nhiệm vụ kiểm</tspan><tspan x="4182.0" y="246.5">chứng, không gợi ý</tspan></text>
+<g class="badge"><circle cx="4109.0" cy="209.0" r="10"/><text x="4109.0" y="213.0" text-anchor="middle">24</text></g>
+<rect x="4279.0" y="86.0" width="150" height="48" rx="8" class="node n-hs"/>
+<text class="ntext" text-anchor="middle"><tspan x="4354.0" y="106.5">Tự làm nhiệm vụ kiểm</tspan><tspan x="4354.0" y="121.5">chứng</tspan></text>
+<g class="badge"><circle cx="4281.0" cy="84.0" r="10"/><text x="4281.0" y="88.0" text-anchor="middle">25</text></g>
+<rect x="4451.0" y="218.5" width="150" height="33" rx="8" class="node n-sp"/>
+<text class="ntext" text-anchor="middle"><tspan x="4526.0" y="239.0">Phát sự kiện kết quả</tspan></text>
+<g class="badge"><circle cx="4453.0" cy="216.5" r="10"/><text x="4453.0" y="220.5" text-anchor="middle">26</text></g>
+<rect x="4623.0" y="336.0" width="150" height="48" rx="8" class="node n-lps"/>
+<text class="ntext" text-anchor="middle"><tspan x="4698.0" y="356.5">Lưu kết quả kiểm</tspan><tspan x="4698.0" y="371.5">chứng</tspan></text>
+<g class="badge"><circle cx="4625.0" cy="334.0" r="10"/><text x="4625.0" y="338.0" text-anchor="middle">27</text></g>
+<polygon points="4807.0,468.0 4933.0,468.0 4945.0,495.0 4933.0,522.0 4807.0,522.0 4795.0,495.0" class="node dec"/>
+<text class="ntext" text-anchor="middle"><tspan x="4870.0" y="491.5">Đạt ngưỡng và đủ</tspan><tspan x="4870.0" y="506.5">chuỗi 4 khâu?</tspan></text>
+<g class="badge"><circle cx="4797.0" cy="466.0" r="10"/><text x="4797.0" y="470.0" text-anchor="middle">28</text></g>
+<rect x="4967.0" y="471.0" width="150" height="48" rx="24.0" class="node term n-le"/>
+<text class="ntext" text-anchor="middle"><tspan x="5042.0" y="491.5">Đủ điều kiện sinh</tspan><tspan x="5042.0" y="506.5">câu tiến bộ</tspan></text>
+<g class="badge"><circle cx="4969.0" cy="469.0" r="10"/><text x="4969.0" y="473.0" text-anchor="middle">29</text></g>
+<g class="elabel"><rect x="2179.1" y="445.0" width="49.8" height="20" rx="10"/><text x="2204.0" y="459.0" text-anchor="middle">Hợp lệ</text></g>
+<g class="elabel"><rect x="2446.55" y="345.25" width="30.9" height="20" rx="10"/><text x="2462.0" y="359.25" text-anchor="middle">Vừa</text></g>
+<g class="elabel"><rect x="2704.55" y="445.0" width="30.9" height="20" rx="10"/><text x="2720.0" y="459.0" text-anchor="middle">Cao</text></g>
+<g class="elabel"><rect x="4940.55" y="445.0" width="30.9" height="20" rx="10"/><text x="4956.0" y="459.0" text-anchor="middle">Đạt</text></g>
+<g class="elabel"><rect x="1529.85" y="818" width="144.29999999999998" height="20" rx="10"/><text x="1602.0" y="832" text-anchor="middle">Nghi GĐ: giao làm lại</text></g>
+<g class="elabel"><rect x="1695.55" y="842" width="156.9" height="20" rx="10"/><text x="1774.0" y="856" text-anchor="middle">Thấp: giao thêm câu hỏi</text></g>
+<g class="elabel"><rect x="2064.75" y="866" width="106.5" height="20" rx="10"/><text x="2118.0" y="880" text-anchor="middle">Gửi câu trả lời</text></g>
+<g class="elabel"><rect x="3501.55" y="890" width="156.9" height="20" rx="10"/><text x="3580.0" y="904" text-anchor="middle">Chưa đạt: chẩn đoán lại</text></g>
+</svg></div>
+<ul class="legend">
+<li><span class="sw"></span>Hoạt động</li><li><span class="sw dec"></span>Điểm quyết định</li><li><span class="sw data"></span>Dữ liệu lưu trữ</li><li><span class="sw term"></span>Bắt đầu / kết thúc</li><li><span class="sw line"></span>Luồng chính</li><li><span class="sw dline"></span>Vòng lặp</li>
+</ul>
+</section>
+<section>
+<h2>Mô tả các bước</h2>
+<p class="sub">Cột "Phase 1" đối chiếu với số bước trong bản Triển khai Phase 1; dấu "–" là bước kỹ thuật mới phát sinh khi tách hệ thống.</p>
+<div class="scroll"><table>
+<thead><tr><th>#</th><th>Khâu</th><th>Hệ thống / vai trò</th><th>Hoạt động</th><th>Phase 1</th></tr></thead>
+<tbody><tr><td class='num'>1</td><td>Chuẩn bị học liệu</td><td>Team Học liệu</td><td>Soạn câu hỏi, đáp án nhiễu, lời giải</td><td class='num'>1</td></tr>
+<tr><td class='num'>2</td><td>Chuẩn bị học liệu</td><td>CMS</td><td>Nhập liệu câu hỏi</td><td class='num'>–</td></tr>
+<tr><td class='num'>3</td><td>Chuẩn bị học liệu</td><td>CMS</td><td>Gắn KC, dạng lỗi, ánh xạ đáp án nhiễu</td><td class='num'>2</td></tr>
+<tr><td class='num'>4</td><td>Chuẩn bị học liệu</td><td>CMS</td><td>Đồng bộ sang Learning Engine</td><td class='num'>–</td></tr>
+<tr><td class='num'>5</td><td>Chuẩn bị học liệu</td><td>Learning Engine</td><td>Ngân hàng câu hỏi gắn KC</td><td class='num'>3</td></tr>
+<tr><td class='num'>6</td><td>Quan sát</td><td>Hệ thống sản phẩm</td><td>Lấy câu hỏi, giao bài: pre-class, live, BTVN</td><td class='num'>–</td></tr>
+<tr><td class='num'>7</td><td>Quan sát</td><td>Học sinh</td><td>Làm bài, gửi câu trả lời</td><td class='num'>4</td></tr>
+<tr><td class='num'>8</td><td>Quan sát</td><td>Hệ thống sản phẩm</td><td>Ghi nhận lượt trả lời, phát sự kiện học tập</td><td class='num'>–</td></tr>
+<tr><td class='num'>9</td><td>Quan sát</td><td>LPS</td><td>Thu thập, chuẩn hóa, gắn KC và ngữ cảnh</td><td class='num'>6</td></tr>
+<tr><td class='num'>10</td><td>Quan sát</td><td>LPS</td><td>Nhật ký quan sát (HS × KC × thời gian)</td><td class='num'>7</td></tr>
+<tr><td class='num'>11</td><td>Chẩn đoán</td><td>Learning Engine</td><td>Nhận sự kiện mới, đọc nhật ký từ LPS</td><td class='num'>–</td></tr>
+<tr><td class='num'>12</td><td>Chẩn đoán</td><td>Learning Engine</td><td>Lượt làm bài hợp lệ?</td><td class='num'>8</td></tr>
+<tr><td class='num'>13</td><td>Chẩn đoán</td><td>Learning Engine</td><td>Xác định KC gặp khó, tổ hợp lỗi, mức tin cậy</td><td class='num'>10</td></tr>
+<tr><td class='num'>14</td><td>Chẩn đoán</td><td>Learning Engine</td><td>Mức tin cậy?</td><td class='num'>11</td></tr>
+<tr><td class='num'>15</td><td>Chẩn đoán</td><td>Hệ thống sản phẩm</td><td>Đẩy câu hỏi xác minh</td><td class='num'>–</td></tr>
+<tr><td class='num'>16</td><td>Chẩn đoán</td><td>Học sinh</td><td>Trả lời 1 câu hỏi xác minh</td><td class='num'>13a</td></tr>
+<tr><td class='num'>17</td><td>Chẩn đoán</td><td>Learning Engine</td><td>Bản ghi HS × KC × Tổ hợp lỗi</td><td class='num'>14</td></tr>
+<tr><td class='num'>18</td><td>Can thiệp</td><td>Learning Engine</td><td>Chọn gói can thiệp theo tổ hợp</td><td class='num'>15</td></tr>
+<tr><td class='num'>19</td><td>Can thiệp</td><td>Hệ thống sản phẩm</td><td>Hiển thị gói can thiệp cho học sinh</td><td class='num'>–</td></tr>
+<tr><td class='num'>20</td><td>Can thiệp</td><td>Học sinh</td><td>Thực hiện gói can thiệp</td><td class='num'>17</td></tr>
+<tr><td class='num'>21</td><td>Can thiệp</td><td>Hệ thống sản phẩm</td><td>Phát sự kiện hoàn thành gói</td><td class='num'>–</td></tr>
+<tr><td class='num'>22</td><td>Can thiệp</td><td>LPS</td><td>Ghi nhận mức hoàn thành</td><td class='num'>–</td></tr>
+<tr><td class='num'>23</td><td>Kiểm chứng</td><td>Learning Engine</td><td>Lên lịch kiểm chứng sau một khoảng thời gian, chọn nhiệm vụ</td><td class='num'>20</td></tr>
+<tr><td class='num'>24</td><td>Kiểm chứng</td><td>Hệ thống sản phẩm</td><td>Giao nhiệm vụ kiểm chứng, không gợi ý</td><td class='num'>–</td></tr>
+<tr><td class='num'>25</td><td>Kiểm chứng</td><td>Học sinh</td><td>Tự làm nhiệm vụ kiểm chứng</td><td class='num'>21</td></tr>
+<tr><td class='num'>26</td><td>Kiểm chứng</td><td>Hệ thống sản phẩm</td><td>Phát sự kiện kết quả</td><td class='num'>–</td></tr>
+<tr><td class='num'>27</td><td>Kiểm chứng</td><td>LPS</td><td>Lưu kết quả kiểm chứng</td><td class='num'>–</td></tr>
+<tr><td class='num'>28</td><td>Kiểm chứng</td><td>Learning Engine</td><td>Đạt ngưỡng và đủ chuỗi 4 khâu?</td><td class='num'>22</td></tr>
+<tr><td class='num'>29</td><td>Kiểm chứng</td><td>Learning Engine</td><td>Đủ điều kiện sinh câu tiến bộ</td><td class='num'>23</td></tr></tbody></table></div>
+<p class="rule"><strong>Giả định cần xác nhận:</strong> ngân hàng câu hỏi đặt ở Learning Engine, Hệ thống sản phẩm lấy câu hỏi từ Learning Engine khi giao bài; Learning Engine đọc dữ liệu từ LPS thay vì nhận trực tiếp từ Hệ thống sản phẩm; Giáo viên/TA và AI TA chưa có bước nào ở Phase 1 nên không có làn.</p>
+</section>
+</main></body></html>

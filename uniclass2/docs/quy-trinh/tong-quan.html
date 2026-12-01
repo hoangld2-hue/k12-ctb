@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quy trình câu tiến bộ</title>
+<style>
+:root {
+  --bg:#EEF1F5; --paper:#FFFFFF; --ink:#1C2633; --muted:#5B6878; --rule:#D5DBE3; --soft:#F4F6F8;
+  --hl:#B3446C; --hl-t:#FCEBF2; --cms:#5C940D; --cms-t:#EEF6E2; --le:#C2410C; --le-t:#FDEEE6;
+  --sp:#0B7285; --sp-t:#E3F3F6; --lps:#5F3DC4; --lps-t:#EFEBFC; --hs:#2F6FDB; --hs-t:#E8F0FD;
+  --accent:#1C2633; --warn:#B7791F; --warn-t:#FFF7E3;
+  --q1:#2F6FDB; --q1-t:#E8F0FD; --q2:#C2410C; --q2-t:#FDEEE6; --q3:#1E8A66; --q3-t:#E4F5EE; --q4:#7A4FD6; --q4-t:#F1EBFD; color-scheme:light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#12161C; --paper:#1A2029; --ink:#E6EAF0; --muted:#9AA6B5; --rule:#2E3744; --soft:#1F2630;
+  --hl:#EE8FB3; --hl-t:#2C1A23; --cms:#A9E34B; --cms-t:#1E2812; --le:#F59E6B; --le-t:#2D1E16;
+  --sp:#66C7D6; --sp-t:#13272B; --lps:#B19CF5; --lps-t:#211B33; --hs:#7FA9F2; --hs-t:#18253A;
+  --accent:#E6EAF0; --warn:#E2B25A; --warn-t:#2B2516;
+  --q1:#7FA9F2; --q1-t:#18253A; --q2:#F59E6B; --q2-t:#2D1E16; --q3:#5FC9A1; --q3-t:#15291F; --q4:#B39AF0; --q4-t:#221C33; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#12161C; --paper:#1A2029; --ink:#E6EAF0; --muted:#9AA6B5; --rule:#2E3744; --soft:#1F2630;
+  --hl:#EE8FB3; --hl-t:#2C1A23; --cms:#A9E34B; --cms-t:#1E2812; --le:#F59E6B; --le-t:#2D1E16;
+  --sp:#66C7D6; --sp-t:#13272B; --lps:#B19CF5; --lps-t:#211B33; --hs:#7FA9F2; --hs-t:#18253A;
+  --accent:#E6EAF0; --warn:#E2B25A; --warn-t:#2B2516;
+  --q1:#7FA9F2; --q1-t:#18253A; --q2:#F59E6B; --q2-t:#2D1E16; --q3:#5FC9A1; --q3-t:#15291F; --q4:#B39AF0; --q4-t:#221C33; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Be Vietnam Pro","Segoe UI",Roboto,Arial,sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:28px 16px 64px; }
+h1 { font-size:1.6rem; margin:0 0 4px; letter-spacing:-.01em; }
+.lede { color:var(--muted); margin:0 0 18px; max-width:80ch; }
+.tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.tab { font:inherit; font-size:.88rem; border:1px solid var(--rule); background:var(--paper); color:var(--ink); border-radius:999px; padding:5px 14px; cursor:pointer; }
+.tab[aria-selected="true"] { background:var(--accent); color:var(--paper); border-color:var(--accent); }
+.tab:disabled { color:var(--muted); cursor:not-allowed; opacity:.6; }
+.card { background:var(--paper); border:1px solid var(--rule); border-radius:12px; padding:18px; margin-bottom:14px; }
+.summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+.summary h3 { margin:0 0 4px; font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+.summary p { margin:0; font-size:.92rem; }
+.scroll { overflow-x:auto; }
+svg.lane { display:block; width:100%; min-width:900px; height:auto; }
+.lane-bg { stroke:var(--rule); }
+.lane-name { font-size:13px; font-weight:600; }
+.box rect { stroke-width:1.5; cursor:pointer; }
+.box text { font-size:12.5px; pointer-events:none; }
+.box .num { font-size:11px; font-weight:700; }
+.box.cur rect { stroke-width:3.5; }
+.box:focus { outline:none; } .box:focus-visible rect { stroke-dasharray:4 3; }
+.edge { fill:none; stroke:var(--muted); stroke-width:1.6; }
+.edge.cur { stroke:var(--accent); stroke-width:2.8; }
+.edge.back { stroke-dasharray:5 4; }
+.elabel { font-size:11.5px; fill:var(--muted); }
+.ctrl { display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+.ctrl button { font:inherit; font-size:.88rem; border:1px solid var(--rule); background:var(--paper); color:var(--ink); border-radius:8px; padding:5px 14px; cursor:pointer; }
+.ctrl button.primary { background:var(--accent); color:var(--paper); border-color:var(--accent); }
+.ctrl .pos { color:var(--muted); font-size:.85rem; margin-left:auto; }
+.detail h2 { margin:0 0 2px; font-size:1.15rem; }
+.detail .who { color:var(--muted); font-size:.88rem; margin:0 0 14px; }
+.io { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:12px; }
+.io section { border:1px solid var(--rule); border-radius:10px; padding:12px 14px; background:var(--soft); }
+.io h3 { margin:0 0 6px; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+.io ul { margin:0; padding-left:18px; } .io li { margin:2px 0; }
+.rules { margin-top:12px; border-left:3px solid var(--warn); background:var(--warn-t); border-radius:0 8px 8px 0; padding:8px 12px; font-size:.9rem; }
+.rules b { color:var(--warn); }
+.open { font-size:.9rem; } .open li { margin:3px 0; }
+.data h2 { margin:0 0 4px; font-size:1.15rem; }
+.data .hint { color:var(--muted); font-size:.88rem; margin:0 0 12px; }
+svg.er { display:block; width:100%; min-width:760px; height:auto; }
+.ent rect { stroke-width:1.5; cursor:pointer; }
+.ent text { font-size:13px; pointer-events:none; }
+.ent .sub { font-size:10.5px; fill:var(--muted); }
+.ent.cur rect { stroke-width:3.5; }
+.rel { stroke:var(--muted); stroke-width:1.4; fill:none; }
+.rlabel { font-size:11px; fill:var(--muted); }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:.82rem; color:var(--muted); margin:8px 0 14px; }
+.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:6px; border:1.5px solid; }
+.ents { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+.entc { border:1px solid var(--rule); border-left:4px solid var(--muted); border-radius:10px; padding:12px 14px; background:var(--paper); scroll-margin-top:12px; }
+.entc.cur { box-shadow:0 0 0 2px var(--accent); }
+.entc h3 { margin:0; font-size:1rem; }
+.entc .tbl { font-family:ui-monospace,Consolas,monospace; font-size:.78rem; color:var(--muted); }
+.entc p { margin:6px 0; font-size:.9rem; }
+.entc dl { display:grid; grid-template-columns:max-content 1fr; gap:3px 10px; margin:6px 0 0; font-size:.86rem; }
+.entc dt { color:var(--muted); }
+.entc dd { margin:0; }
+.entc ul { margin:0; padding-left:18px; }
+.fields { margin:6px 0 0; font-size:.86rem; }
+.fields td { padding:2px 8px 2px 0; vertical-align:top; border-bottom:1px solid var(--rule); }
+.fields td:first-child { white-space:nowrap; font-weight:600; }
+.fields { border-collapse:collapse; width:100%; }
+svg.tlsvg { display:block; width:100%; min-width:900px; height:auto; }
+.tlt { margin-top:12px; } .tlt th { text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); padding:4px 8px 4px 0; border-bottom:1px solid var(--rule); }
+.tlt td:nth-child(3) { font-weight:700; border-radius:4px; padding-left:6px; }
+.entc.wide { grid-column:1 / -1; }
+.hl { margin:10px 0 4px; border:2px solid var(--warn); background:var(--warn-t); border-radius:10px; padding:10px 12px; }
+.hl h4 { margin:0 0 8px; font-size:.95rem; color:var(--warn); }
+.hl table { border-collapse:collapse; width:100%; font-size:.88rem; }
+.hl th { text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); padding:4px 10px 4px 0; border-bottom:1px solid var(--rule); }
+.hl td { padding:6px 10px 6px 0; border-bottom:1px solid var(--rule); vertical-align:top; }
+.hl td.k { font-weight:700; white-space:nowrap; color:var(--ink); }
+.hl tr:last-child td { border-bottom:0; }
+.hl.plain { border-color:var(--rule); background:var(--soft); } .hl.plain h4 { color:var(--ink); }
+@media (max-width: 760px) { .io { grid-template-columns:1fr; } h1 { font-size:1.3rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quy trình sinh câu tiến bộ</h1>
+  <p class="lede">Luồng tổng quan của từng bước: ai làm gì, theo thứ tự nào, mỗi bước con nhận vào gì và cho ra gì. Bấm vào một ô trên sơ đồ hoặc dùng nút Tiếp để đi lần lượt.</p>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Các bước của quy trình"></nav>
+
+  <section class="card summary" id="summary"></section>
+
+  <section class="card">
+    <div class="scroll"><svg class="lane" id="lane" role="img" aria-label="Sơ đồ chia làn của bước"></svg></div>
+    <div class="ctrl">
+      <button type="button" id="prev">‹ Trước</button>
+      <button type="button" id="next" class="primary">Tiếp ›</button>
+      <span class="pos" id="pos"></span>
+    </div>
+  </section>
+
+  <section class="card detail" id="detail" aria-live="polite"></section>
+
+  <section class="card tl" id="tl"></section>
+
+  <div id="sections"></div>
+
+  <section class="card data" id="data"></section>
+
+  <section class="card open" id="open"></section>
+</main>
+
+<script>
+(() => {
+  // ——— Nội dung quy trình. Thêm bước mới bằng cách thêm phần tử vào STEPS. ———
+  const LANES = {
+    HL:  { name: 'Team Học liệu', c: '--hl', t: '--hl-t' },
+    CMS: { name: 'CMS', c: '--cms', t: '--cms-t' },
+    LE:  { name: 'Learning Engine', c: '--le', t: '--le-t' },
+    SP:  { name: 'Hệ thống sản phẩm', c: '--sp', t: '--sp-t' },
+    LPS: { name: 'LPS', c: '--lps', t: '--lps-t' },
+    HS:  { name: 'Học sinh', c: '--hs', t: '--hs-t' },
+    REV: { name: 'Học thuật (duyệt)', c: '--hl', t: '--hl-t' },
+  };
+
+  // 4 loại câu hỏi – mỗi loại một màu, dùng thống nhất trên mọi sơ đồ và bảng
+  const QT = [
+    { k: 'buoi', name: 'Buổi học', c: '--q1', t: '--q1-t' },
+    { k: 'xm', name: 'Xác minh', c: '--q2', t: '--q2-t' },
+    { k: 'ct', name: 'Can thiệp', c: '--q3', t: '--q3-t' },
+    { k: 'kc', name: 'Kiểm chứng', c: '--q4', t: '--q4-t' },
+  ];
+  const qtCell = (td, v) => { const q = QT.find(x => x.name === v); if (q) { td.style.color = 'var(' + q.c + ')'; td.style.background = 'var(' + q.t + ')'; } return td; };
+
+  const STEPS = [
+    {
+      id: 0, name: 'Bước 0 · Chuẩn bị học liệu',
+      goal: 'Có sẵn câu hỏi đã gắn KC và gắn lỗi cho từng phương án sai, để các bước sau dùng được ngay.',
+      actors: 'Team Học liệu, CMS, Learning Engine',
+      input: 'Câu hỏi Toán 4 CB; danh mục KC và lỗi sai do Học liệu soạn.',
+      output: 'Ngân hàng câu hỏi gắn KC trong Learning Engine.',
+      lanes: ['HL', 'CMS', 'LE'],
+      subs: [
+        { id: '0.1', lane: 'HL', col: 0, title: ['Nhập danh mục', 'môn'], who: 'Team Học liệu, nhập vào CMS',
+          input: ['Danh sách KC và thứ tự KC', 'Quan hệ tiền đề giữa các KC', 'Nhóm lỗi (TĐ, QN, QT, TT, SS, N…) và cách xử lý', 'Lỗi sai của từng KC, lỗi gốc'],
+          process: ['Học liệu nhập danh mục vào CMS', 'Danh mục dùng chung theo môn, không theo khoá', 'CMS chặn ngay nếu tạo vòng (tiền đề, lỗi gốc)'],
+          output: ['Danh mục môn trong CMS'] },
+        { id: '0.2', lane: 'HL', col: 1, title: ['Nhập câu hỏi,', 'gắn loại câu hỏi'], who: 'Team Học liệu, nhập vào CMS',
+          input: ['Câu hỏi trắc nghiệm: đề, phương án, đáp án đúng, lời giải'],
+          process: ['Nhập câu vào CMS', 'Chọn <b>loại câu hỏi</b> cho từng câu: <b>Buổi học</b> · <b>Xác minh</b> · <b>Can thiệp</b> · <b>Kiểm chứng</b>'],
+          output: ['Câu hỏi đã có loại câu hỏi trong CMS'],
+          rules: ['Mỗi câu thuộc đúng <b>1 loại câu hỏi</b>. Loại câu hỏi quyết định câu được dùng ở bước nào (xem <b>Thông tin dữ liệu → Câu hỏi</b>).'] },
+        { id: '0.3', lane: 'HL', col: 2, title: ['Gắn nhãn', 'và duyệt'], who: 'Team Học liệu (AI gợi ý nháp)',
+          input: ['Câu hỏi', 'Danh mục môn'],
+          process: ['AI gợi ý nhãn nháp', 'Học liệu duyệt từng nhãn', 'Mỗi câu gắn 1 KC', 'Mỗi phương án sai gắn 1 lỗi sai, hoặc "không có mục phù hợp"', 'Nhãn gắn theo câu, dùng chung mọi buổi, mọi khoá'],
+          output: ['Nhãn KC của câu', 'Nhãn lỗi của phương án sai', 'Trạng thái nhãn: nháp / đã duyệt'] },
+        { id: '0.4', lane: 'CMS', col: 3, title: ['Kiểm tra', 'ràng buộc'], who: 'CMS',
+          input: ['Danh mục, câu hỏi, nhãn'],
+          process: ['Mã duy nhất', 'Không vòng (tiền đề, lỗi gốc)', 'Nhóm lỗi đúng vai trò', 'Lỗi sai không thuộc KC của câu → đánh dấu out_of_scope (giữ, không xoá)'],
+          output: ['Lô hợp lệ, sẵn sàng đẩy', 'Hoặc danh sách vấn đề trả về Học liệu sửa'] },
+        { id: '0.5', lane: 'CMS', col: 4, title: ['Đẩy theo lô', 'qua API'], who: 'CMS → Learning Engine',
+          input: ['Lô hợp lệ: câu hỏi kèm loại câu hỏi, danh mục, nhãn'],
+          process: ['CMS gọi API đẩy lô sang Learning Engine'],
+          output: ['Learning Engine nhận lô'] },
+        { id: '0.6', lane: 'LE', col: 5, title: ['Lưu ngân hàng', 'câu hỏi'], who: 'Learning Engine',
+          input: ['Lô từ CMS'],
+          process: ['Lưu với cấu trúc tương tự kho CMS'],
+          output: ['Ngân hàng câu hỏi gắn KC, sẵn sàng cho các bước sau'],
+          rules: ['Khi các bước sau dùng ngân hàng: chỉ dùng nhãn <b>đã duyệt</b>; bỏ qua nhãn <b>out_of_scope</b>; thứ tự KC theo <b>sort_order</b> (KC nền trước).'] },
+      ],
+      edges: [
+        ['0.1', '0.2'], ['0.2', '0.3'], ['0.3', '0.4'], ['0.4', '0.5'], ['0.5', '0.6'],
+        ['0.4', '0.3', 'Có vấn đề → sửa', 'back'],
+      ],
+      exit: { lane: 'LE', col: 6, title: ['Dùng ở', 'Bước 1 → 4'], from: '0.6',
+        detail: ['Quan sát: Hệ thống sản phẩm lấy câu loại Buổi học từ CMS', 'Chẩn đoán: đầu vào HT (câu, nhãn lỗi, KC của câu, lỗi gốc)', 'Can thiệp: câu loại Xác minh (CANTHIEP7), Can thiệp (CANTHIEP5, 6)', 'Kiểm chứng: câu loại Kiểm chứng'] },
+      open: ['Tên cột và mã giá trị của loại câu hỏi trong k12_questions.', 'API đẩy sang Learning Engine: chạy khi nào (thủ công / định kỳ / khi duyệt xong), đẩy toàn bộ hay chỉ phần thay đổi; định dạng gói dữ liệu.'],
+
+      // ——— Thông tin dữ liệu của bước ———
+      dataNote: 'Các đối tượng dữ liệu Bước 0 tạo ra. Kho gốc ở CMS (schema educa_k12); Learning Engine nhận bản sao cấu trúc tương tự qua API. Danh mục dùng chung theo môn; nhãn gắn theo câu.',
+      groups: {
+        cat:   { name: 'Danh mục môn', c: '--cms', t: '--cms-t' },
+        q:     { name: 'Câu hỏi', c: '--sp', t: '--sp-t' },
+        label: { name: 'Nhãn', c: '--hl', t: '--hl-t' },
+      },
+      entities: [
+        { id: 'subject', group: 'cat', x: 0, y: 0, name: 'Môn học', table: 'k12_subjects (có sẵn)',
+          meaning: 'Môn của danh mục. KC, nhóm lỗi, loại quan hệ đều thuộc một môn.',
+          fields: [['id', 'Mã môn (ví dụ Toán)']],
+          who: 'Có sẵn trong hệ thống', use: ['Phạm vi danh mục và nhãn'] },
+        { id: 'kc', group: 'cat', x: 1, y: 0, name: 'KC', table: 'k12_adl_kcs',
+          meaning: 'Đơn vị kiến thức (Knowledge Component). Dạng bài chính là KC.',
+          fields: [['Mã KC', 'Duy nhất toàn danh mục, không đổi sau khi tạo'], ['Tên', ''], ['Môn', 'KC chỉ mang môn, không mang lớp'], ['Thứ tự (sort_order)', 'KC nền đứng trước']],
+          who: 'Team Học liệu nhập (0.1)', use: ['Quan sát: Learning Engine tra KC cho lượt trả lời (1.5)', 'Chẩn đoán: kết luận theo HS × KC, ưu tiên KC nền', 'Can thiệp, Kiểm chứng: chọn câu theo KC'] },
+        { id: 'prereq', group: 'cat', x: 2, y: 0, name: 'Quan hệ tiền đề', table: 'k12_adl_kc_prerequisites',
+          meaning: 'KC A là tiền đề của KC B (cần A trước khi học B).',
+          fields: [['KC cần học', ''], ['KC tiền đề', 'Khác KC cần học; không tạo vòng']],
+          who: 'Team Học liệu nhập (0.1)', use: ['Can thiệp: ca TT + TĐ luyện trên KC nền', 'Chọn KC ưu tiên (KC tiền đề trước)'] },
+        { id: 'group', group: 'cat', x: 2, y: 1, name: 'Nhóm lỗi', table: 'k12_adl_error_groups',
+          meaning: 'Loại nguyên nhân / bước vướng / trạng thái làm bài; quyết định cách can thiệp.',
+          fields: [['Mã nhóm', 'TĐ, QN, QT, TT, SS, N1, N2, N3, N5, GĐ…; duy nhất trong môn'], ['Vai trò', 'Chính / chỉ làm phụ / không gắn lên lỗi sai'], ['Chiến lược ưu tiên', ''], ['Áp dụng khi · Đổi cách khi', ''], ['Thông tin cho phụ huynh', '']],
+          who: 'Team Học liệu nhập (0.1)', use: ['Chẩn đoán: mã của tổ hợp lỗi', 'Can thiệp: chiến lược, khi nào đổi cách', 'Câu tiến bộ: thông tin phụ huynh'] },
+        { id: 'mis', group: 'cat', x: 1, y: 1, name: 'Lỗi sai', table: 'k12_adl_misconceptions',
+          meaning: 'Một cách sai cụ thể của một KC, ứng với đáp án nhiễu.',
+          fields: [['Mã lỗi', 'Duy nhất toàn danh mục'], ['Tên', ''], ['KC cha', 'Đúng 1 KC'], ['Nhóm lỗi chính', '0..1'], ['Nhóm lỗi phụ', '0..1, chỉ có khi có nhóm chính và khác nhóm chính'], ['Lỗi gốc + loại quan hệ', '0..1, có cả hai hoặc không; được phép nhiều tầng, không vòng']],
+          who: 'Team Học liệu nhập (0.1)', use: ['Chẩn đoán: mã lỗi, [nhóm chính, nhóm phụ], cặp lỗi gốc', 'Kiểm chứng: ưu tiên câu có đáp án nhiễu mang nhóm lỗi của ca'] },
+        { id: 'rel', group: 'cat', x: 2, y: 2, name: 'Loại quan hệ lỗi gốc', table: 'k12_adl_relation_types',
+          meaning: 'Vì sao lỗi này có gốc ở lỗi kia.',
+          fields: [['Mã, tên', 'Tiền đề · Cùng bài, khác dạng · Cùng cách sai, khác bài']],
+          who: 'Team Học liệu nhập (0.1)', use: ['Chẩn đoán: quan hệ của cặp lỗi gốc'] },
+        { id: 'question', group: 'q', x: 0, y: 2, name: 'Câu hỏi', table: 'k12_questions (có sẵn) + cột loại câu hỏi (mới)', star: 'có loại câu hỏi',
+          meaning: 'Câu trắc nghiệm dùng cho học sinh.',
+          fields: [['Mã câu', ''], ['Nội dung, phương án', ''], ['Đáp án đúng', 'Đọc từ phần đáp án của câu'], ['Loại câu hỏi (cột mới)', 'Bắt buộc, đúng 1 loại – xem bảng bên dưới']],
+          highlight: {
+            title: 'Loại câu hỏi – quyết định câu được dùng ở bước nào',
+            head: ['Loại', 'Câu như thế nào', 'Dùng ở'],
+            rows: [
+              ['Buổi học', 'Câu chung cho cả lớp: live, BTVN, BTLT, game đầu giờ', 'Bước 1 Quan sát (bài thường)'],
+              ['Xác minh', 'Câu ngắn để tách giả thuyết; các đáp án nhiễu trỏ về các mã lỗi đang cạnh tranh', 'Bước 2–3: slot CANTHIEP7 khi tin cậy Thấp/Vừa'],
+              ['Can thiệp', 'Câu luyện cùng dạng, thay số liệu (phép thuận, phép ngược)', 'Bước 3: CANTHIEP5 (game 60 giây), CANTHIEP6 (câu riêng game đầu giờ)'],
+              ['Kiểm chứng', 'Câu đo đúng KC của ca (ưu tiên có đáp án nhiễu mang nhóm lỗi của ca); tách khỏi câu luyện, không dùng lại câu đã chữa', 'Bước 4: chèn vào BTVN ở mốc 1, mốc 2'],
+            ],
+          },
+          who: 'Team Học liệu nhập (0.2)', use: ['Quan sát: câu loại Buổi học', 'Chẩn đoán: danh sách câu, phương án', 'Can thiệp: câu loại Xác minh, Can thiệp', 'Kiểm chứng: câu loại Kiểm chứng'] },
+        { id: 'kclabel', group: 'label', x: 0, y: 1, name: 'Nhãn KC của câu', table: 'k12_adl_kc_labels',
+          meaning: 'Câu thuộc KC nào. Mỗi câu một nhãn, dùng chung mọi buổi, mọi khoá.',
+          fields: [['Câu', ''], ['KC', '0..1, hoặc "không có mục phù hợp"'], ['Nguồn', 'AI gợi ý / người'], ['Trạng thái', 'Nháp / đã duyệt (có thể duyệt nhanh)'], ['Người duyệt, thời điểm', '']],
+          who: 'AI gợi ý, Team Học liệu duyệt (0.3)', use: ['Chẩn đoán: KC → danh sách câu (chỉ nhãn đã duyệt)'] },
+        { id: 'optlabel', group: 'label', x: 1, y: 2, name: 'Nhãn lỗi của phương án sai', table: 'k12_adl_option_labels',
+          meaning: 'Chọn phương án sai này nghĩa là mắc lỗi sai nào. Chỉ phương án sai mới có nhãn.',
+          fields: [['Câu, phương án', ''], ['Lỗi sai', '0..1, hoặc "không có mục phù hợp" (→ CPL khi chẩn đoán)'], ['Nguồn, trạng thái, người duyệt', 'Như nhãn KC'], ['out_of_scope', 'Lỗi sai không thuộc KC của câu (sau khi đổi KC); giữ, không xoá']],
+          who: 'AI gợi ý, Team Học liệu duyệt (0.3); CMS đánh dấu out_of_scope (0.4)', use: ['Chẩn đoán: nhãn lỗi của đáp án nhiễu (chỉ đã duyệt, bỏ out_of_scope)', 'Can thiệp (CANTHIEP7): đáp án nhiễu trỏ về mã giả thuyết'] },
+      ],
+      rels: [
+        ['subject', 'kc', '1 – n'],
+        ['kc', 'prereq', 'tiền đề'],
+        ['kc', 'mis', 'KC cha'],
+        ['group', 'mis', 'chính / phụ'],
+        ['rel', 'mis', 'loại quan hệ'],
+        ['mis', 'mis', 'lỗi gốc'],
+        ['question', 'kclabel', '1 – 0..1'],
+        ['kclabel', 'kc', ''],
+        ['question', 'optlabel', 'mỗi phương án sai'],
+        ['optlabel', 'mis', ''],
+      ],
+      flowData: [
+        ['0.5 Gói dữ liệu đẩy qua API', 'Câu hỏi kèm loại câu hỏi, toàn bộ danh mục môn, nhãn KC, nhãn lỗi (cả nháp và out_of_scope; Learning Engine lọc khi dùng).'],
+        ['0.6 Ngân hàng câu hỏi ở Learning Engine', 'Bản sao các đối tượng trên, cấu trúc tương tự kho CMS.'],
+      ],
+    },
+    {
+      id: 1, name: 'Bước 1 · Quan sát',
+      goal: 'Thu thập dữ liệu trả lời của học sinh ở mọi loại câu hỏi, lưu ở LPS và đẩy sang Learning Engine. LPS chỉ thu thập, không phân loại, không kết luận; Learning Engine tra câu ra KC, loại câu hỏi và đưa vào đúng luồng xử lý.',
+      actors: 'Học sinh, Hệ thống sản phẩm, LPS, Learning Engine',
+      input: 'Dữ liệu trả lời từ 4 loại câu hỏi: Buổi học (Hệ thống sản phẩm lấy từ CMS) · Xác minh · Can thiệp · Kiểm chứng (do Learning Engine trả).',
+      output: 'Dữ liệu trả lời lưu ở LPS và ở Learning Engine; Learning Engine chuyển từng lượt vào luồng theo loại câu hỏi.',
+      lanes: ['HS', 'SP', 'LPS', 'LE'],
+      subs: [
+        { id: '1.1', lane: 'HS', col: 0, title: ['Làm bài', '(4 loại câu hỏi)'], who: 'Học sinh, trên Hệ thống sản phẩm',
+          input: ['Câu <b>Buổi học</b> (live, BTVN, BTLT, game đầu giờ): Hệ thống sản phẩm lấy từ <b>CMS</b> – cùng ngân hàng câu đã gắn loại và nhãn ở Bước 0', 'Câu <b>Xác minh</b>, <b>Can thiệp</b>, <b>Kiểm chứng</b>: Learning Engine trả tại các điểm chạm (Bước 3)'],
+          process: ['Học sinh trả lời, nộp bài'],
+          output: ['Câu trả lời của học sinh'] },
+        { id: '1.2', lane: 'SP', col: 1, title: ['Gửi dữ liệu', 'trả lời về LPS'], who: 'Hệ thống sản phẩm → LPS',
+          input: ['Câu trả lời của học sinh'],
+          process: ['Chấm đúng/sai', 'Gửi dữ liệu trả lời sang LPS, kèm mã câu và mã theo dõi (nếu có)', 'Gửi cả <b>trạng thái hiển thị</b> của slot xác minh / can thiệp: đã gửi, đã xem, bấm Bỏ qua / Để sau, hoàn thành'],
+          output: ['Dữ liệu trả lời', 'Sự kiện trạng thái hiển thị'] },
+        { id: '1.3', lane: 'LPS', col: 2, title: ['Thu thập,', 'lưu dữ liệu'], who: 'LPS',
+          input: ['Dữ liệu trả lời, sự kiện trạng thái hiển thị'],
+          process: ['Thu thập, lưu nguyên vẹn (kể cả lượt bất thường)'],
+          output: ['Dữ liệu trả lời đã lưu tại LPS'],
+          rules: ['LPS <b>chỉ thu thập</b>: không gắn KC, không phân loại, không kết luận.'] },
+        { id: '1.4', lane: 'LPS', col: 3, title: ['Đẩy sang', 'Learning Engine'], who: 'LPS → Learning Engine',
+          input: ['Dữ liệu trả lời đã lưu'],
+          process: ['Đẩy dữ liệu trả lời sang Learning Engine <b>gần như tức thì</b>, không gom theo đợt'],
+          output: ['Learning Engine nhận dữ liệu trả lời'] },
+        { id: '1.5', lane: 'LE', col: 4, title: ['Tra câu,', 'chuyển luồng'], who: 'Learning Engine',
+          input: ['Dữ liệu trả lời', 'Ngân hàng câu hỏi (Bước 0): mã câu → KC, loại câu hỏi'],
+          process: ['Lưu dữ liệu trả lời (dùng làm lịch sử cho Chẩn đoán)', 'Tra mã câu → <b>KC</b> (nhãn đã duyệt) và <b>loại câu hỏi</b>', 'Đánh dấu lượt đầu của mỗi cặp (học sinh, câu)', 'Chuyển vào luồng theo loại câu hỏi (xem bảng)'],
+          output: ['Lượt trả lời đã gắn KC, loại câu hỏi, đi đúng luồng'],
+          table: {
+            title: 'Learning Engine chuyển luồng theo loại câu hỏi',
+            head: ['Loại câu hỏi', 'Xử lý ở'],
+            rows: [
+              ['Buổi học', 'Bước 2 Chẩn đoán'],
+              ['Xác minh', 'Bước 2 Chẩn đoán lại (sau slot CANTHIEP7)'],
+              ['Can thiệp', 'Bước 3 Can thiệp: ghi nhận mức hoàn thành gói'],
+              ['Kiểm chứng', 'Bước 4 Kiểm chứng: đọc kết quả mốc đo'],
+            ],
+          } },
+      ],
+      edges: [['1.1', '1.2'], ['1.2', '1.3'], ['1.3', '1.4'], ['1.4', '1.5']],
+      timeline: {
+        title: 'Trên timeline một buổi học',
+        hint: 'Mỗi hàng là một loại câu hỏi; mỗi ô là lúc học sinh làm loại câu đó trong buổi. Làm xong, dữ liệu trả lời đi ngay về LPS (mũi tên xuống), rồi LPS đẩy sang Learning Engine.',
+        bands: [['Trước giờ học', ['pre']], ['Trong giờ học', ['live']], ['Sau giờ học', ['end', 'btvn', 'after']], ['Chưa chốt', ['btlt']]],
+        phases: [
+          { id: 'pre', name: 'Game đầu giờ', when: 'T-30 chốt câu · T-10 mở game' },
+          { id: 'live', name: 'Live', when: 'Giáo viên giảng, hỏi đáp' },
+          { id: 'end', name: 'Hết buổi', when: 'Trước thông báo BTVN' },
+          { id: 'btvn', name: 'Làm BTVN', when: 'Sau buổi, trước buổi sau' },
+          { id: 'after', name: 'Nộp BTVN', when: 'Sau khi xem kết quả' },
+          { id: 'btlt', name: 'BTLT', when: 'Thời điểm chưa chốt' },
+        ],
+        items: [
+          { phase: 'pre', qt: 'buoi', title: 'Câu chung', sub: 'của game đầu giờ', note: 'Cả lớp cùng bộ câu.' },
+          { phase: 'pre', qt: 'ct', title: 'CANTHIEP6', sub: 'câu riêng xen trong game', note: 'Chỉ học sinh đang có ca TT; câu riêng hiển thị như câu chung.' },
+          { phase: 'live', qt: 'buoi', title: 'Câu hỏi live', sub: 'trong giờ học', note: 'Câu hỏi giáo viên đưa ra trong buổi.' },
+          { phase: 'end', qt: 'xm', title: 'CANTHIEP7', sub: '1 câu, có "Bỏ qua"', note: 'Chỉ học sinh có nhóm lỗi Thấp/Vừa; mỗi lỗi hỏi tối đa 1 lần.' },
+          { phase: 'btvn', qt: 'buoi', title: 'BTVN', sub: 'bài thường', note: 'Bài tập về nhà của buổi.' },
+          { phase: 'btvn', qt: 'kc', title: 'Câu kiểm chứng', sub: 'chèn ngẫu nhiên trong BTVN', note: 'Chỉ học sinh có ca đến mốc đo; hiển thị như câu thường, không gợi ý.' },
+          { phase: 'after', qt: 'ct', title: 'CANTHIEP5', sub: 'game 60 giây', note: 'Chỉ học sinh đang có ca TT; mời chơi sau khi xem kết quả BTVN, được chọn "Để sau".' },
+          { phase: 'btlt', qt: 'buoi', title: 'BTLT', sub: 'bài tập luyện thêm', note: 'Thời điểm trong buổi chưa chốt.' },
+        ],
+      },
+      fanOut: { lane: 'LE', col: 5, from: '1.5', items: [
+        { qt: 'buoi', title: 'Buổi học', sub: '→ B2 Chẩn đoán' },
+        { qt: 'xm', title: 'Xác minh', sub: '→ B2 Chẩn đoán lại' },
+        { qt: 'ct', title: 'Can thiệp', sub: '→ B3 mức hoàn thành' },
+        { qt: 'kc', title: 'Kiểm chứng', sub: '→ B4 đọc kết quả' },
+      ] },
+      open: [
+        'BTLT nằm ở thời điểm nào trong buổi?',
+      ],
+
+      dataNote: 'Dữ liệu đi qua Bước 1. Ô viền nét đứt là dữ liệu có sẵn từ Bước 0.',
+      groups: {
+        b0:  { name: 'Có từ Bước 0', c: '--cms', t: '--cms-t', ref: true },
+        sp:  { name: 'Hệ thống sản phẩm', c: '--sp', t: '--sp-t' },
+        lps: { name: 'LPS', c: '--lps', t: '--lps-t' },
+        le:  { name: 'Learning Engine', c: '--le', t: '--le-t' },
+      },
+      entities: [
+        { id: 'resp', group: 'sp', x: 0, y: 0, name: 'Dữ liệu trả lời', table: 'Hệ thống sản phẩm → LPS',
+          meaning: 'Một lượt học sinh trả lời một câu.',
+          fields: [['Học sinh, buổi, phần bài', ''], ['Mã câu, vị trí câu', ''], ['Có trả lời không, đáp án đã chọn', 'Gồm cả đáp án nhiễu'], ['Đúng / sai', ''], ['Thời điểm bắt đầu, nộp; thời gian làm câu', ''], ['Lượt làm bài', ''], ['Mã theo dõi', 'Có khi câu do Learning Engine trả (xác minh, can thiệp, kiểm chứng)']],
+          who: 'Hệ thống sản phẩm (1.2)', use: ['1.3 LPS lưu'] },
+        { id: 'store', group: 'lps', x: 1, y: 0, name: 'Dữ liệu trả lời đã lưu', table: 'LPS',
+          meaning: 'Mọi lượt trả lời và sự kiện trạng thái hiển thị, lưu nguyên vẹn. Không gắn KC, không phân loại.',
+          fields: [['Toàn bộ dữ liệu trả lời', ''], ['Sự kiện trạng thái hiển thị', 'Đã gửi, đã xem, Bỏ qua / Để sau, hoàn thành']],
+          who: 'LPS (1.3)', use: ['1.4 Đẩy sang Learning Engine', 'Nhật ký đo lường (KPI)'] },
+        { id: 'le', group: 'le', x: 2, y: 0, name: 'Lượt trả lời ở Learning Engine', table: 'Learning Engine', star: 'gắn loại câu hỏi',
+          meaning: 'Bản Learning Engine giữ sau khi nhận từ LPS; đã tra ra KC, loại câu hỏi. Là lịch sử cho Chẩn đoán.',
+          fields: [['Toàn bộ dữ liệu trả lời', 'Nhận từ LPS'], ['KC', 'Tra theo mã câu (nhãn đã duyệt)'], ['Loại câu hỏi', 'Tra theo mã câu – quyết định luồng xử lý'], ['Lượt đầu', 'Lượt đầu tiên của cặp (học sinh, câu)']],
+          highlight: {
+            title: 'Loại câu hỏi quyết định lượt trả lời đi về đâu',
+            head: ['Loại câu hỏi', 'Xử lý ở'],
+            rows: [
+              ['Buổi học', 'Bước 2 Chẩn đoán'],
+              ['Xác minh', 'Bước 2 Chẩn đoán lại (sau slot CANTHIEP7)'],
+              ['Can thiệp', 'Bước 3 Can thiệp: ghi nhận mức hoàn thành gói'],
+              ['Kiểm chứng', 'Bước 4 Kiểm chứng: đọc kết quả mốc đo'],
+            ],
+          },
+          who: 'Learning Engine (1.5)', use: ['Bước 2 Chẩn đoán (lịch sử lượt làm, cả lớp)', 'Bước 3, 4'] },
+        { id: 'q', group: 'b0', x: 2, y: 1, name: 'Ngân hàng câu hỏi', table: 'Learning Engine (Bước 0)',
+          meaning: 'Tra mã câu ra KC và loại câu hỏi.',
+          fields: [['Mã câu → KC', 'Nhãn đã duyệt'], ['Mã câu → loại câu hỏi', 'Buổi học · Xác minh · Can thiệp · Kiểm chứng']],
+          who: 'Bước 0', use: ['1.5 Tra câu'] },
+      ],
+      rels: [
+        ['resp', 'store', 'lưu'],
+        ['store', 'le', 'đẩy'],
+        ['q', 'le', 'KC, loại câu hỏi'],
+      ],
+      flowData: [
+        ['1.2 Hệ thống sản phẩm → LPS', 'Dữ liệu trả lời (kèm mã câu, mã theo dõi) và sự kiện trạng thái hiển thị.'],
+        ['1.4 LPS → Learning Engine', 'Dữ liệu trả lời, đẩy gần như tức thì.'],
+      ],
+    },
+    {
+      id: 2, name: 'Bước 2 · Chẩn đoán',
+      goal: 'Mỗi khi có dữ liệu mới: chẩn đoán ngay, cộng nhóm lỗi vào nhật ký của HS × KC, tính mức tin cậy từ nhật ký. Khi một nhóm lỗi chạm mức Cao thì suy ra tổ hợp lỗi và tạo bản nháp câu tiến bộ.',
+      actors: 'Learning Engine (Chẩn đoán HT – hộp đen)',
+      input: 'Lượt trả lời loại Buổi học và Xác minh (Learning Engine chuyển vào ở 1.5); ngân hàng câu hỏi gắn KC (từ Bước 0).',
+      output: 'Nhật ký nhóm lỗi HS × KC; tổ hợp lỗi (khi đủ điều kiện) và bản nháp câu tiến bộ; định tuyến sang CANTHIEP7 (xác minh) / Can thiệp.',
+      lanes: ['LE'],
+      subs: [
+        { id: '2.1', lane: 'LE', col: 1, title: ['Nhận lượt', 'trả lời'], who: 'Learning Engine (từ 1.5), ngay khi có dữ liệu',
+          input: ['Lượt trả lời loại <b>Buổi học</b>', 'Lượt trả lời loại <b>Xác minh</b> (sau CANTHIEP7)'],
+          process: ['Nhận lượt trả lời mà 1.5 đã chuyển vào luồng Chẩn đoán (loại Buổi học, Xác minh), xử lý ngay'],
+          output: ['Lượt trả lời mới của học sinh'],
+          rules: ['Dữ liệu loại Can thiệp và Kiểm chứng <b>không</b> đi vào Chẩn đoán, để không làm sai lệch nhật ký.'] },
+        { id: '2.2', lane: 'LE', col: 2, title: ['Chẩn đoán HT', '(hộp đen)'], who: 'Learning Engine',
+          input: ['Đầu vào Chẩn đoán HT gồm 6 thành phần (xem bảng Input): câu hỏi, lượt làm, nhãn lỗi, KC → câu, cặp lỗi gốc, tham số'],
+          process: ['Learning Engine dựng 6 thành phần: lượt làm lấy <b>toàn bộ</b> lượt Buổi học, Xác minh của học sinh trong cửa sổ nhật ký (để các luật của HT có đủ ngữ cảnh), kèm lượt của <b>cả lớp</b> trên cùng câu (để tính trung vị thời gian)', 'Gọi Chẩn đoán HT (hộp đen); chấm từng học sinh độc lập; lượt nghi gián đoạn không được cộng điểm', 'Nhận kết quả; <b>chỉ giữ phần của các lượt mới</b> trong lần chạy này'],
+          output: ['<b>Học sinh × KC × nhóm lỗi được cộng điểm</b>, chỉ từ các lượt mới (xem bảng Output)'],
+          tables: [
+            { title: 'Input – Đầu vào Chẩn đoán HT', head: ['Thành phần', 'Nội dung', 'Lấy từ'], rows: [
+              ['Câu hỏi', 'Mã câu; các phương án (mã, nội dung, đúng/sai); đáp án đúng', 'Ngân hàng câu hỏi (Bước 0) – các câu có trong lượt làm'],
+              ['Lượt làm', 'Học sinh, buổi, phần bài (trong buổi / BTVN), mã câu, vị trí câu, có trả lời không, phương án đã chọn, đúng/sai, thời điểm bắt đầu và nộp, thời gian làm câu, lượt làm bài. <b>Chỉ lượt đầu</b> của mỗi cặp (học sinh, câu)', 'Lượt trả lời Learning Engine đã lưu (1.5): <b>toàn bộ</b> lượt loại Buổi học, Xác minh của học sinh trong cửa sổ nhật ký (= tham số mờ dần) + lượt của <b>cả lớp</b> trên cùng câu, chỉ để tính trung vị thời gian làm đúng của từng câu'],
+              ['Nhãn lỗi', 'Câu → phương án sai → {mã lỗi, tên lỗi, [nhóm chính, nhóm phụ]}. "Không có mục phù hợp" → mã CPL, không cộng điểm. Chưa gắn → không có trong bảng', 'Ngân hàng câu hỏi: <b>chỉ nhãn đã duyệt</b>, <b>bỏ out_of_scope</b>'],
+              ['KC → câu', 'Mỗi KC → danh sách câu; KC nền đứng trước', 'Nhãn KC đã duyệt; thứ tự theo sort_order'],
+              ['Cặp lỗi gốc', '{lỗi con, lỗi gốc, quan hệ: Tiền đề · Cùng bài, khác dạng · Cùng cách sai, khác bài}; hỗ trợ nhiều tầng', 'Lỗi gốc của lỗi sai (Bước 0)'],
+              ['Tham số', 'Ngưỡng các tín hiệu: trả lời quá nhanh, bỏ trống, nộp BTVN quá nhanh, nộp khuya, làm đúng nhưng chậm, "đúng lại"', 'Cấu hình'],
+            ] },
+            { title: 'Output – Học sinh × KC × nhóm lỗi được cộng điểm (chỉ từ lượt mới)', head: ['Trường', 'Nội dung'], rows: [
+              ['Học sinh', 'Học sinh được chấm'],
+              ['KC', 'KC của câu học sinh làm sai'],
+              ['Nhóm lỗi', 'Nhóm lỗi được cộng: TĐ, QN, QT, TT, SS, N1, N2, N3, N5'],
+              ['Điểm cộng', 'Số điểm cộng thêm cho nhóm lỗi đó'],
+              ['Câu', 'Mã câu của lượt – cùng học sinh tạo khoá (học sinh, câu) cho nhật ký'],
+            ] },
+          ] },
+        { id: '2.3', lane: 'LE', col: 3, title: ['Cộng vào nhật ký', 'nhóm lỗi'], who: 'Learning Engine',
+          input: ['Học sinh × KC × nhóm lỗi được cộng điểm'],
+          process: ['Cộng điểm vào nhóm lỗi tương ứng trong nhật ký của từng HS × KC', 'Nhật ký khoá theo <b>(học sinh, câu)</b>: mỗi câu chỉ góp điểm một lần (HT chỉ chấm lượt đầu), chạy lại không cộng trùng', 'Buổi bị đánh dấu gián đoạn muộn (ví dụ nộp BTVN quá nhanh sau khi đã cộng lượt live) → <b>gỡ các dòng của buổi đó</b> khỏi nhật ký'],
+          output: ['Nhật ký nhóm lỗi HS × KC đã cập nhật'] },
+        { id: '2.4', lane: 'LE', col: 4, title: ['Tính mức tin cậy', 'từ nhật ký'], who: 'Learning Engine',
+          input: ['Nhật ký nhóm lỗi HS × KC'],
+          process: ['Cộng điểm theo từng nhóm lỗi', 'Bằng chứng cũ <b>mờ dần theo thời gian</b> (mức mờ là tham số cấu hình)', 'Quy ra mức tin cậy: Thấp / Vừa / Cao (ngưỡng là tham số)'],
+          output: ['Mức tin cậy của từng nhóm lỗi'] },
+        { id: '2.5', lane: 'LE', col: 5, title: ['Xét điều kiện,', 'định tuyến'], who: 'Learning Engine',
+          input: ['Mức tin cậy từng nhóm lỗi', 'Nhật ký nhóm lỗi tại thời điểm xét'],
+          process: ['Có nhóm lỗi chạm <b>Cao</b> → nhóm đó là <b>mã chính</b>; nhóm lỗi khác đang có trong nhật ký, chỉ cần ghép được thành một tổ hợp hợp lệ (không cần đạt mức), → <b>tổ hợp lỗi</b>', 'Tổ hợp thuộc phạm vi Phase 1 (ca TT) → khoá tổ hợp, tạo <b>bản nháp câu tiến bộ</b> (chốt "con vướng ở…"); ngoài phạm vi → <b>không tạo</b>', 'Chưa có nhóm nào Cao → định tuyến theo bảng'],
+          output: ['Tổ hợp lỗi + bản nháp câu tiến bộ, hoặc yêu cầu hành động khác'],
+          table: {
+            title: 'Định tuyến sau khi tính mức tin cậy (Phase 1)',
+            head: ['Tình huống', 'Hành động'],
+            rows: [
+              ['Nghi gián đoạn (GĐ)', 'Loại lượt đó khỏi nhật ký, chờ lượt trả lời tiếp theo'],
+              ['Nhóm lỗi cao nhất ở mức Thấp / Vừa', 'Chờ xác minh: Learning Engine trả câu ở điểm chạm CANTHIEP7 (trước thông báo BTVN, buổi gần nhất còn trống slot – Bước 3); câu trả lời quay lại 2.1 (loại Xác minh)'],
+              ['Có nhóm lỗi chạm Cao, tổ hợp là ca TT (TT · QT + TT · TT + TĐ)', 'Tạo bản nháp câu tiến bộ → Bước 3 Can thiệp (gói 5 / gói 6)'],
+              ['Có nhóm lỗi chạm Cao, tổ hợp khác', 'Ngoài phạm vi Phase 1: không tạo bản nháp câu tiến bộ'],
+              ['Không có lỗi', 'Không can thiệp'],
+            ],
+          },
+          rules: ['Mỗi HS × KC chỉ có <b>1 câu tiến bộ đang chạy</b>; khi đang có, nhật ký vẫn ghi nhưng không suy lại tổ hợp. Mỗi cặp KC × nhóm lỗi hỏi xác minh <b>tối đa 1 lần</b>.'] },
+      ],
+      edges: [['2.1', '2.2'], ['2.2', '2.3'], ['2.3', '2.4'], ['2.4', '2.5']],
+      fanIn: { lane: 'LE', col: 0, to: '2.1', items: [
+        { qt: 'buoi', title: 'Buổi học', sub: '→ chẩn đoán' },
+        { qt: 'xm', title: 'Xác minh', sub: '→ chẩn đoán lại' },
+      ] },
+      fanOut: { lane: 'LE', col: 6, from: '2.5', items: [
+        { c: '--warn', t: '--warn-t', title: 'Nghi GĐ', sub: '→ loại, chờ lượt sau' },
+        { qt: 'xm', title: 'Thấp / Vừa', sub: '→ CANTHIEP7' },
+        { qt: 'ct', title: 'Cao · ca TT', sub: '→ bản nháp CTB → B3' },
+        { c: '--muted', t: '--soft', title: 'Cao · tổ hợp khác', sub: '→ không tạo bản nháp' },
+        { c: '--muted', t: '--soft', title: 'Không có lỗi', sub: '→ không can thiệp' },
+      ] },
+      open: [
+        'Tham số cần cấu hình: ngưỡng Thấp / Vừa / Cao; mức mờ dần của bằng chứng cũ theo thời gian.',
+      ],
+
+      dataNote: 'Dữ liệu đi qua Bước 2. Ô viền nét đứt là dữ liệu có sẵn từ bước trước. Hợp đồng HT: docs/specs/02a-chan-doan-dau-vao-dau-ra.md.',
+      groups: {
+        prev: { name: 'Có từ bước trước', c: '--cms', t: '--cms-t', ref: true },
+        le:   { name: 'Learning Engine', c: '--le', t: '--le-t' },
+      },
+      entities: [
+        { id: 'resp', group: 'prev', x: 0, y: 0, name: 'Lượt trả lời', table: 'Learning Engine (Bước 1)',
+          meaning: 'Lượt làm loại Buổi học và Xác minh.',
+          fields: [['Học sinh, buổi, phần bài', ''], ['Mã câu, đáp án đã chọn, đúng/sai', ''], ['Thời điểm, thời gian làm câu', ''], ['Lượt đầu', '']],
+          who: 'Bước 1', use: ['2.2 Chẩn đoán HT'] },
+        { id: 'bank', group: 'prev', x: 0, y: 1, name: 'Ngân hàng câu hỏi', table: 'Learning Engine (Bước 0)',
+          meaning: 'Nhãn KC, nhãn lỗi, danh mục nhóm lỗi.',
+          fields: [['Nhãn lỗi', 'Phương án sai → lỗi sai → nhóm chính, nhóm phụ']],
+          who: 'Bước 0', use: ['2.2 Tra nhóm lỗi của đáp án đã chọn'] },
+        { id: 'ht', group: 'le', x: 1, y: 0, name: 'Kết quả Chẩn đoán HT', table: 'HtLearnerResult',
+          meaning: 'Đầu ra hộp đen: học sinh × KC × nhóm lỗi nào được cộng điểm.',
+          fields: [['Học sinh', ''], ['KC', ''], ['Nhóm lỗi', 'TĐ, QN, QT, TT, SS, N…'], ['Điểm cộng', '']],
+          who: 'Chẩn đoán HT (2.2)', use: ['2.3 Cộng vào nhật ký'] },
+        { id: 'log', group: 'le', x: 2, y: 0, name: 'Nhật ký nhóm lỗi', table: 'Learning Engine · theo HS × KC', star: 'nguồn của mức tin cậy',
+          meaning: 'Mọi lần một nhóm lỗi được cộng cho HS × KC. Mức tin cậy được tính từ đây.',
+          fields: [['Học sinh, KC', ''], ['Câu', 'Khoá (học sinh, câu): mỗi câu góp điểm một lần'], ['Nhóm lỗi', 'TĐ, QN, QT, TT, SS, N1…'], ['Điểm cộng', 'Từ output 2.2'], ['Buổi', 'Để gỡ khi buổi bị loại vì gián đoạn'], ['Thời điểm cộng', 'Dùng để làm mờ dần bằng chứng cũ']],
+          highlight: {
+            title: 'Từ nhật ký đến tổ hợp lỗi',
+            head: ['Bước', 'Diễn giải'],
+            rows: [
+              ['Cộng điểm', 'Mỗi nhóm lỗi có điểm theo số lần được cộng; lượt nghi gián đoạn bị loại; bằng chứng cũ mờ dần (tham số)'],
+              ['Mức tin cậy', 'Điểm → Thấp / Vừa / Cao (ngưỡng là tham số)'],
+              ['Đủ điều kiện', 'Một nhóm lỗi chạm Cao → nhóm đó là mã chính'],
+              ['Suy tổ hợp', 'Ghép mã chính với nhóm lỗi khác đang có trong nhật ký lúc đó, miễn tạo thành tổ hợp hợp lệ (ví dụ TT + QT → C3)'],
+              ['Khoá', 'Tổ hợp trong phạm vi Phase 1 → khoá, tạo bản nháp câu tiến bộ; ngoài phạm vi → không tạo. Nhật ký vẫn ghi tiếp'],
+            ],
+          },
+          who: 'Learning Engine (2.3)', use: ['2.4 Tính mức tin cậy', '2.5 Suy tổ hợp lỗi'] },
+        { id: 'ctb', group: 'le', x: 2, y: 1, name: 'Câu tiến bộ (bản nháp)', table: 'Learning Engine · theo HS × KC',
+          meaning: 'Tạo ngay khi xác lập tổ hợp lỗi; chốt mệnh đề "con vướng ở…". Xem tab Quản lý câu tiến bộ.',
+          fields: [['Học sinh, KC', ''], ['Mệnh đề 1 "con vướng ở [KC]"', 'Chính là KC của hồ sơ'], ['Tổ hợp lỗi (đã khoá)', 'Mã chính, mã phụ, bước Newman – dùng để chọn can thiệp'], ['Trạng thái', 'Bản nháp, đã chốt mệnh đề 1']],
+          who: 'Learning Engine (2.5)', use: ['Bước 3 Can thiệp (chốt chặn: phải có bản nháp mới mở ca)'] },
+        { id: 'probe', group: 'le', x: 1, y: 1, name: 'Lịch sử xác minh', table: 'Learning Engine',
+          meaning: 'Cặp KC × nhóm lỗi nào đã hiện slot CANTHIEP7.',
+          fields: [['Học sinh, KC × nhóm lỗi', ''], ['Trạng thái', 'Chờ slot / đã hiện / đã trả lời / bỏ qua']],
+          who: 'Learning Engine (3.6 – điểm chạm CANTHIEP7)', use: ['Không hỏi xác minh quá 1 lần'] },
+      ],
+      rels: [
+        ['resp', 'ht', 'dữ liệu mới'],
+        ['bank', 'ht', 'nhãn lỗi'],
+        ['ht', 'log', 'cộng nhóm lỗi'],
+        ['log', 'ctb', 'chạm Cao → tổ hợp'],
+        ['log', 'probe', 'Thấp / Vừa'],
+      ],
+      flowData: [
+        ['1.5 → 2.1 (trong Learning Engine)', 'Lượt trả lời loại Buổi học, Xác minh – ngay khi có.'],
+        ['2.5 Learning Engine → Hệ thống sản phẩm', 'Slot xác minh CANTHIEP7 (Thấp / Vừa).'],
+        ['2.5 → Bước 3', 'Bản nháp câu tiến bộ (tổ hợp lỗi đã khoá) để mở ca can thiệp.'],
+      ],
+    },
+    {
+      id: 3, name: 'Bước 3 · Can thiệp',
+      goal: 'Với mỗi bản nháp câu tiến bộ (ca TT): mở ca, chia nhóm A/B, chọn gói, giữ slot ở buổi học. Tới mỗi điểm chạm trong buổi, Hệ thống sản phẩm hỏi Learning Engine có câu không; Learning Engine quyết định và trả câu. Học sinh làm xong thì chốt "cô đã…".',
+      actors: 'Learning Engine, Hệ thống sản phẩm, Học sinh, LPS',
+      input: 'Bản nháp câu tiến bộ đã chốt "con vướng ở [KC]" kèm tổ hợp lỗi đã khoá (Bước 2); yêu cầu đổi gói khi kiểm chứng chưa đạt (Bước 4).',
+      output: 'Ca can thiệp đã hoàn thành gói; mệnh đề "cô đã…" được chốt → Bước 4 Kiểm chứng. Nhóm đối chứng đi thẳng sang Kiểm chứng.',
+      lanes: ['LE', 'SP', 'HS'],
+      subs: [
+        { id: '3.1', lane: 'LE', col: 1, title: ['Mở ca', 'can thiệp'], who: 'Learning Engine',
+          input: ['Bản nháp câu tiến bộ: HS × KC, tổ hợp lỗi đã khoá'],
+          process: ['<b>Chốt chặn:</b> chỉ mở ca khi bản nháp đã chốt mệnh đề "con vướng ở [KC]"', 'Tối đa 1 ca mở mỗi học sinh (tính cả ca của nhóm Đối chứng)', 'Tạo ca: học sinh, KC, tổ hợp lỗi'],
+          output: ['Ca can thiệp mới'] },
+        { id: '3.2', lane: 'LE', col: 2, title: ['Chia nhóm', 'A/B'], who: 'Learning Engine (phía máy chủ)',
+          input: ['Ca can thiệp', 'Nhóm thử nghiệm của học sinh'],
+          process: ['Tra nhóm của học sinh: <b>Can thiệp</b> hoặc <b>Đối chứng</b> (xem bảng)', 'Học sinh chưa có nhóm → gán ngẫu nhiên theo tỉ lệ cấu hình, giữ cố định từ đó'],
+          output: ['Nhóm Can thiệp → 3.3', 'Nhóm Đối chứng → không nhận gói, đi thẳng sang Bước 4'],
+          table: {
+            title: 'Cơ chế A/B test: có / không can thiệp',
+            head: ['Quy tắc', 'Nội dung'],
+            rows: [
+              ['Đơn vị chia', 'Theo học sinh; mỗi học sinh một nhóm, cố định suốt thời gian thử nghiệm'],
+              ['Nơi chia', 'Phía máy chủ (Learning Engine), không ở ứng dụng của học sinh'],
+              ['Tỉ lệ', 'Tỉ lệ nhóm Đối chứng là tham số cấu hình (tài liệu Can thiệp: tối thiểu 10%)'],
+              ['Nhóm Can thiệp', 'Nhận gói 5 / gói 6 như bình thường'],
+              ['Nhóm Đối chứng', 'Không nhận gói; <b>kiểm chứng luôn</b> từ BTVN buổi kế tiếp, cùng quy tắc mốc như nhóm Can thiệp (kiểm chứng luôn bật, là thước đo). Sau kiểm chứng, bản nháp câu tiến bộ → <b>Hủy</b> (lý do: đối chứng)'],
+              ['Phạm vi', 'Chỉ áp cho can thiệp gói 5, gói 6; <b>không</b> áp cho xác minh CANTHIEP7'],
+              ['So sánh', 'Theo ca: tỉ lệ ca đạt kiểm chứng (đóng ca) giữa hai nhóm'],
+            ],
+          } },
+        { id: '3.3', lane: 'LE', col: 3, title: ['Chọn gói'], who: 'Learning Engine',
+          input: ['Ca (nhóm Can thiệp), tổ hợp lỗi'],
+          process: ['Chọn gói theo tổ hợp lỗi: <b>TT (B4) → gói 5</b> (game 60 giây cuối BTVN); <b>QT + TT (C3), TT + TĐ (C4) → gói 6</b> (câu riêng trong game đầu giờ)', 'Ca đổi gói (chưa đạt lần 1 ở Bước 4): <b>gói 5 ↔ gói 6</b>'],
+          output: ['Gói của ca'] },
+        { id: '3.4', lane: 'LE', col: 4, title: ['Giữ slot', 'ở buổi học'], who: 'Learning Engine',
+          input: ['Gói của ca', 'Lịch buổi học; slot đã giữ của học sinh'],
+          process: ['Tìm buổi gần nhất của học sinh còn trống slot', 'Giữ slot của buổi cho ca (gói 6 → điểm chạm game đầu giờ; gói 5 → điểm chạm sau khi nộp BTVN)'],
+          output: ['Slot can thiệp đã giữ ở buổi'],
+          table: {
+            title: 'Mỗi buổi học: tối đa 1 xác minh hoặc 1 can thiệp',
+            head: ['Quy tắc', 'Nội dung'],
+            rows: [
+              ['Phạm vi', 'Mỗi học sinh, mỗi buổi chỉ có <b>1 slot</b> cho: slot xác minh CANTHIEP7 <b>hoặc</b> gói 5 <b>hoặc</b> gói 6'],
+              ['Không tính vào slot', 'Câu kiểm chứng (là đo lường, không phải can thiệp)'],
+              ['Buổi đã có slot', 'Dời sang buổi kế tiếp còn trống'],
+              ['Trùng nhau trong một buổi', 'Ưu tiên <b>can thiệp</b> của ca đang mở; xác minh dời sang buổi kế tiếp'],
+              ['Thay thế', 'Thay quy tắc cũ của CANTHIEP5 (cho phép 1 can thiệp đầu BTVN + 1 game cuối BTVN)'],
+            ],
+          } },
+        { id: '3.5', lane: 'SP', col: 5, title: ['Hỏi tại', 'điểm chạm'], who: 'Hệ thống sản phẩm → Learning Engine',
+          input: ['Học sinh tới một điểm chạm của buổi học'],
+          process: ['Hệ thống sản phẩm gửi yêu cầu: học sinh, buổi, <b>điểm chạm</b> (xem phần Cơ chế bên dưới)', 'Hệ thống sản phẩm <b>không tự quyết</b> có can thiệp hay không'],
+          output: ['Yêu cầu "có câu cho điểm chạm này không?"'] },
+        { id: '3.6', lane: 'LE', col: 6, title: ['Trả câu hoặc', '"không có"'], who: 'Learning Engine → Hệ thống sản phẩm',
+          input: ['Yêu cầu tại điểm chạm', 'Ca, nhóm A/B, slot đã giữ, lịch sử xác minh, ngân hàng câu hỏi'],
+          process: ['Áp chuỗi kiểm tra của điểm chạm (xem phần <b>Logic Learning Engine trả dữ liệu</b> bên dưới)', 'Có → chọn câu đúng loại câu hỏi, đánh dấu slot "đã giao"', 'Không → trả "không có"'],
+          output: ['Bộ câu + cách hiển thị, hoặc "không có"'] },
+        { id: '3.7', lane: 'HS', col: 7, title: ['Thực hiện', 'gói'], who: 'Học sinh, trên Hệ thống sản phẩm',
+          input: ['Bộ câu Learning Engine trả về'],
+          process: ['Gói 6: làm câu riêng xen trong game đầu giờ, hiển thị như câu chung', 'Gói 5: sau khi nộp và xem kết quả BTVN, được mời "Thử thách 60 giây", có nút "Để sau"', '"Không có" → học sinh học như bình thường'],
+          output: ['Dữ liệu trả lời và trạng thái hiển thị (đã xem, Để sau, hoàn thành) → LPS → Learning Engine (Bước 1)'] },
+        { id: '3.8', lane: 'LE', col: 8, title: ['Ghi nhận', 'hoàn thành'], who: 'Learning Engine',
+          input: ['Lượt trả lời loại Can thiệp và trạng thái hiển thị (Learning Engine chuyển vào ở 1.5)'],
+          process: ['Learning Engine tính mức hoàn thành gói từ lượt trả lời và trạng thái hiển thị', 'Hoàn thành → Learning Engine chốt mệnh đề <b>"cô đã…"</b> (ghi mọi gói đã can thiệp)', '"Để sau" / vắng buổi → chưa tính xong; giữ slot ở buổi kế tiếp (về 3.4)'],
+          output: ['Ca đã hoàn thành gói; câu tiến bộ đã chốt "cô đã…" → Bước 4'],
+          rules: ['<b>Chốt chặn:</b> chỉ khi đã chốt "cô đã…" mới được kiểm chứng. Lượt làm loại Can thiệp không vào nhật ký nhóm lỗi.'] },
+      ],
+      edges: [['3.1', '3.2'], ['3.2', '3.3'], ['3.3', '3.4'], ['3.4', '3.5'], ['3.5', '3.6'], ['3.6', '3.7'], ['3.7', '3.8'], ['3.2', 'exit', 'Đối chứng: không nhận gói, vẫn kiểm chứng', 'skip']],
+      fanIn: { lane: 'LE', col: 0, to: '3.1', items: [
+        { c: '--le', t: '--le-t', title: 'Bản nháp CTB', sub: 'từ Bước 2' },
+        { qt: 'kc', title: 'Chưa đạt lần 1', sub: 'từ Bước 4 → đổi gói' },
+      ] },
+      exit: { lane: 'LE', col: 9, title: ['Bước 4', 'Kiểm chứng'], from: '3.8',
+        detail: ['Nhóm Can thiệp: kiểm chứng sau khi chốt "cô đã…"', 'Nhóm Đối chứng: kiểm chứng luôn từ BTVN buổi kế tiếp, không có can thiệp; xong thì bản nháp câu tiến bộ bị Hủy (lý do: đối chứng)'] },
+
+      timeline: {
+        title: 'Cơ chế Hệ thống sản phẩm ↔ Learning Engine: các điểm chạm trong buổi học',
+        hint: 'Mỗi ô là một điểm chạm: tới đó, Hệ thống sản phẩm hỏi Learning Engine "học sinh này có câu cho điểm chạm này không?". Learning Engine áp logic rồi trả bộ câu hoặc "không có" (mũi tên xuống dải Learning Engine).',
+        bar: { name: 'LE', c: '--le', t: '--le-t', text: 'Áp logic: có việc cho điểm chạm? nhóm A/B? slot buổi? đủ câu? → trả bộ câu hoặc "không có"' },
+        bands: [['Trước giờ học', ['pre']], ['Trong giờ học', ['live']], ['Sau giờ học', ['end', 'after']]],
+        phases: [
+          { id: 'pre', name: 'Game đầu giờ', when: 'Hỏi tại T-30' },
+          { id: 'live', name: 'Live', when: 'Không có điểm chạm' },
+          { id: 'end', name: 'Hết buổi', when: 'Trước thông báo BTVN' },
+          { id: 'after', name: 'Nộp BTVN', when: 'Sau khi xem kết quả' },
+        ],
+        items: [
+          { phase: 'pre', qt: 'ct', title: 'Hỏi CANTHIEP6?', sub: 'câu riêng game đầu giờ', note: 'Trả câu khi: nhóm Can thiệp, ca gói 6 giữ slot ở buổi này. Không có → game toàn câu chung.' },
+          { phase: 'end', qt: 'xm', title: 'Hỏi CANTHIEP7?', sub: 'slot xác minh', note: 'Trả câu khi: có nhóm lỗi Thấp/Vừa chưa hỏi, slot buổi còn trống. Không có → không hiện slot.' },
+          { phase: 'after', qt: 'ct', title: 'Hỏi CANTHIEP5?', sub: 'game 60 giây', note: 'Trả câu khi: nhóm Can thiệp, ca gói 5 giữ slot ở buổi này. Không có → không mời chơi.' },
+        ],
+      },
+      sections: [
+        { title: 'Yêu cầu và phản hồi tại một điểm chạm', hint: 'Cùng một kiểu yêu cầu cho mọi điểm chạm; chỉ khác tham số điểm chạm.', tables: [
+          { title: 'Yêu cầu: Hệ thống sản phẩm → Learning Engine', head: ['Trường', 'Nội dung'], rows: [
+            ['Học sinh', ''],
+            ['Buổi học', 'Lớp, buổi. Cần vì slot, mốc kiểm chứng và hiệu lực câu đều tính theo buổi; giờ hỏi không suy ra được buổi (BTVN nộp giữa hai buổi, học bù)'],
+            ['Điểm chạm', 'Game đầu giờ (CANTHIEP6) · Trước thông báo BTVN (CANTHIEP7) · Sau khi nộp BTVN (CANTHIEP5)'],
+            ['Thời điểm hỏi', ''],
+          ] },
+          { title: 'Phản hồi: Learning Engine → Hệ thống sản phẩm', head: ['Trường', 'Nội dung'], rows: [
+            ['Có câu không', 'Có / không có'],
+            ['Loại', 'Can thiệp gói 5 / gói 6 · Xác minh'],
+            ['Mã theo dõi', 'Mã ca hoặc mã slot – gắn vào dữ liệu trả lời để Learning Engine nhận ra lượt thuộc ca / slot nào'],
+            ['Danh sách câu', 'Thứ tự; vị trí chèn vào game (nếu có)'],
+            ['Cách hiển thị', 'Giống câu thường; nút "Bỏ qua" (xác minh) / "Để sau" (gói 5); đồng hồ từng câu (gói 5)'],
+            ['Hiệu lực', 'Chỉ trong buổi này'],
+          ] },
+        ] },
+        { title: 'Logic Learning Engine trả dữ liệu', hint: 'Mỗi yêu cầu đi qua phần chung, rồi chuỗi kiểm tra riêng của điểm chạm. Kiểm tra theo thứ tự; gặp điều kiện đầu tiên không thoả thì dừng và làm theo cột "Không thoả thì". Các con số (số câu, ngưỡng) là tham số cấu hình.', tables: [
+          { title: 'Phần chung – mọi điểm chạm', head: ['#', 'Kiểm tra / việc làm', 'Không thoả thì'], rows: [
+            ['1', 'Trong buổi này, học sinh đã <b>làm</b> câu ở điểm chạm này chưa? (Learning Engine biết qua dữ liệu LPS chuyển gần như tức thì)', 'Đã làm rồi (kể cả khi tải lại trang) → "không có"'],
+            ['1a', 'Đã giao nhưng học sinh <b>chưa bắt đầu</b> làm (tải lại, thoát ra trước khi trả lời)?', 'Trả lại đúng bộ câu đã giao, không chọn bộ khác'],
+            ['1b', 'Học sinh làm dở game 60 giây (CANTHIEP5) rồi thoát?', 'Hủy lượt; mời lại ở lần nộp BTVN buổi sau'],
+            ['2', 'Chạy chuỗi kiểm tra riêng của điểm chạm (các bảng dưới)', 'Dừng ở bước không thoả → "không có"'],
+            ['3', 'Ghi lại phản hồi (kể cả "không có"), gắn mã theo dõi; cập nhật slot, ca, lịch sử câu đã giao', '–'],
+            ['4', 'Lỗi hoặc thiếu dữ liệu ở bất kỳ bước nào', 'Trả "không có"; Hệ thống sản phẩm chạy như bình thường'],
+          ] },
+          { title: 'Game đầu giờ – CANTHIEP6 (hỏi tại T-30)', head: ['#', 'Kiểm tra / việc làm', 'Không thoả thì'], rows: [
+            ['1', 'Học sinh có ca đang mở?', '"Không có"'],
+            ['2', 'Học sinh thuộc nhóm <b>Can thiệp</b>?', 'Đối chứng → "không có"'],
+            ['3', 'Ca dùng <b>gói 6</b> và slot của buổi này đang giữ cho ca (lần can thiệp, hoặc buổi G luyện giãn cách)?', '"Không có"'],
+            ['4', 'Ca được mở trước mốc T-30 của buổi này?', 'Ca mở sau T-30 → "không có" (vào buổi sau)'],
+            ['5', 'Chọn câu loại <b>Can thiệp</b> đúng KC của ca (ca TT + TĐ dùng KC nền), ưu tiên câu học sinh chưa gặp, tối đa N câu', 'Không có câu nào → "không có", slot dời sang buổi sau, báo Học liệu thiếu câu'],
+            ['6', 'Đặt vị trí: xen ngẫu nhiên trong M câu đầu của game', '–'],
+            ['7', 'Trả danh sách câu + vị trí; slot → "đã giao"', '–'],
+          ] },
+          { title: 'Trước thông báo BTVN – CANTHIEP7 (hỏi khi hết buổi)', head: ['#', 'Kiểm tra / việc làm', 'Không thoả thì'], rows: [
+            ['1', 'Slot của buổi này còn trống (chưa giữ cho can thiệp)?', 'Đã giữ cho can thiệp → "không có" (can thiệp được ưu tiên)'],
+            ['2', 'Học sinh có nhóm lỗi đang ở mức <b>Thấp / Vừa</b> trong nhật ký, thuộc KC chưa có câu tiến bộ đang chạy, và cặp KC × nhóm lỗi <b>chưa từng hỏi</b>?', '"Không có"'],
+            ['3', 'Chọn 1 lỗi để hỏi: Vừa trước Thấp; cùng mức thì KC trọng tâm của buổi → KC tiền đề → lỗi mới nhất', '–'],
+            ['4', 'Chọn 1 câu loại <b>Xác minh</b> khớp KC × giả thuyết (Vừa: đáp án nhiễu chia về 2 mã đang cạnh tranh; Thấp: phủ các mã khả dĩ)', 'Không có câu → "không có", lỗi này <b>chưa</b> tính là đã hỏi'],
+            ['5', 'Giữ slot buổi = xác minh; đánh dấu cặp KC × nhóm lỗi "đã hỏi" (kể cả nếu học sinh bấm Bỏ qua)', '–'],
+            ['6', 'Trả 1 câu, kèm nút "Bỏ qua"', '–'],
+          ] },
+          { title: 'Sau khi nộp BTVN – CANTHIEP5 (hỏi sau khi học sinh xem kết quả)', head: ['#', 'Kiểm tra / việc làm', 'Không thoả thì'], rows: [
+            ['1', 'Học sinh có ca đang mở, thuộc nhóm <b>Can thiệp</b>?', '"Không có"'],
+            ['2', 'Ca dùng <b>gói 5</b> và slot của buổi này đang giữ cho ca (lần can thiệp, hoặc buổi G luyện giãn cách)?', '"Không có"'],
+            ['3', 'Chọn câu: 1 câu phép thuận + 1 câu phép ngược (loại Can thiệp, đúng KC của ca) + 1 câu KC đã vững (bỏ nếu không có; ca TT + TĐ không có câu này)', 'Thiếu câu thuận / ngược → "không có", slot dời buổi sau, báo Học liệu'],
+            ['4', 'Gắn đồng hồ từng câu (tham số)', '–'],
+            ['5', 'Trả 2–3 câu, kèm nút "Chơi" / "Để sau"; slot → "đã giao"', '–'],
+          ] },
+          { title: 'Dữ liệu Learning Engine đọc khi quyết định', plain: true, head: ['Dữ liệu', 'Dùng ở'], rows: [
+            ['Ca can thiệp (gói, trạng thái, buổi)', 'CANTHIEP6, CANTHIEP5'],
+            ['Nhóm thử nghiệm', 'CANTHIEP6, CANTHIEP5'],
+            ['Slot buổi học', 'Mọi điểm chạm'],
+            ['Nhật ký nhóm lỗi, lịch sử xác minh, câu tiến bộ đang chạy', 'CANTHIEP7'],
+            ['Ngân hàng câu hỏi (loại câu hỏi, KC, nhãn lỗi); câu học sinh đã gặp', 'Chọn câu ở mọi điểm chạm'],
+          ] },
+          { title: 'Quy tắc chung', plain: true, head: ['Quy tắc', 'Nội dung'], rows: [
+            ['Ai quyết', 'Learning Engine quyết; Hệ thống sản phẩm chỉ hỏi và giao đúng điều được trả về'],
+            ['Không chặn học sinh', 'Learning Engine lỗi hoặc quá hạn → Hệ thống sản phẩm chạy như "không có"'],
+            ['Dữ liệu trả lời và trạng thái hiển thị', 'Đi qua LPS (Bước 1), không gửi thẳng Learning Engine; kèm mã theo dõi. Gồm: đã gửi, đã xem, bấm Bỏ qua / Để sau, hoàn thành'],
+            ['Vì sao không báo thẳng', 'Một đường dữ liệu duy nhất, nhật ký đo lường nằm ở LPS'],
+            ['Độ trễ LPS → Learning Engine', 'Gần như tức thì, để Learning Engine biết học sinh đã làm một điểm chạm trước khi bị hỏi lại (ví dụ học sinh tải lại trang)'],
+            ['Học sinh không phân biệt', 'Câu riêng, câu xác minh hiển thị như câu thường'],
+            ['Câu kiểm chứng', 'Điểm chạm "Giao BTVN" dùng cùng cơ chế hỏi – trả này, mô tả ở Bước 4'],
+          ] },
+        ] },
+      ],
+      open: [
+        'Tham số cần cấu hình: tỉ lệ nhóm Đối chứng; số câu riêng tối đa trong game đầu giờ.',
+      ],
+
+      dataNote: 'Dữ liệu đi qua Bước 3. Ô viền nét đứt là dữ liệu có sẵn từ bước trước.',
+      groups: {
+        prev: { name: 'Có từ bước trước', c: '--cms', t: '--cms-t', ref: true },
+        le:   { name: 'Learning Engine', c: '--le', t: '--le-t' },
+      },
+      entities: [
+        { id: 'ctb', group: 'prev', x: 0, y: 0, name: 'Câu tiến bộ (bản nháp)', table: 'Bước 2',
+          meaning: 'Đã chốt "con vướng ở [KC]", kèm tổ hợp lỗi đã khoá.',
+          fields: [['HS, KC, tổ hợp lỗi', '']],
+          who: 'Bước 2', use: ['3.1 Chốt chặn mở ca', '3.8 Chốt "cô đã…"'] },
+        { id: 'group', group: 'le', x: 1, y: 0, name: 'Nhóm thử nghiệm', table: 'Learning Engine', star: 'A/B test',
+          meaning: 'Học sinh thuộc nhóm Can thiệp hay Đối chứng.',
+          fields: [['Học sinh', ''], ['Nhóm', 'Can thiệp / Đối chứng'], ['Thời điểm gán', 'Gán một lần, cố định'], ['Tỉ lệ đối chứng', 'Tham số cấu hình']],
+          highlight: {
+            title: 'Nhóm quyết định ca có được can thiệp không',
+            head: ['Nhóm', 'Ca được xử lý thế nào'],
+            rows: [
+              ['Can thiệp', 'Chọn gói, giữ slot, trả câu ở điểm chạm, học sinh làm gói, chốt "cô đã…", rồi kiểm chứng'],
+              ['Đối chứng', 'Không nhận gói; kiểm chứng luôn từ BTVN buổi kế tiếp để so sánh; sau đó bản nháp câu tiến bộ bị Hủy (lý do: đối chứng)'],
+            ],
+          },
+          who: 'Learning Engine (3.2)', use: ['3.2 Chia nhóm', '3.6 Trả câu', 'Báo cáo so sánh hiệu quả'] },
+        { id: 'case', group: 'le', x: 1, y: 1, name: 'Ca can thiệp', table: 'Learning Engine',
+          meaning: 'Một vòng can thiệp cho HS × KC.',
+          fields: [['Học sinh, KC, tổ hợp lỗi', 'Tổ hợp đã khoá'], ['Nhóm', 'Can thiệp / Đối chứng'], ['Gói hiện tại; các gói đã dùng', 'Gói 5 / gói 6'], ['Buổi can thiệp', ''], ['Trạng thái', 'Chờ giữ slot / đã giữ slot / đã giao / hoàn thành / để sau'], ['Số lần chưa đạt', 'Từ Bước 4']],
+          who: 'Learning Engine (3.1–3.8)', use: ['3.6 Trả câu', 'Bước 4 Kiểm chứng'] },
+        { id: 'slot', group: 'le', x: 2, y: 0, name: 'Slot buổi học', table: 'Learning Engine', star: 'tối đa 1 / buổi',
+          meaning: 'Mỗi học sinh, mỗi buổi: tối đa 1 xác minh hoặc 1 can thiệp.',
+          fields: [['Học sinh, buổi', 'Khoá: mỗi cặp chỉ một dòng'], ['Loại slot', 'Xác minh (CANTHIEP7) / gói 5 / gói 6'], ['Điểm chạm', 'Game đầu giờ / trước thông báo BTVN / sau khi nộp BTVN'], ['Ca hoặc lỗi được xác minh', ''], ['Trạng thái', 'Đã giữ / đã giao / đã thực hiện / dời']],
+          highlight: {
+            title: 'Quy tắc slot',
+            head: ['Quy tắc', 'Nội dung'],
+            rows: [
+              ['Một slot / buổi', 'Xác minh hoặc gói 5 hoặc gói 6 – không chồng'],
+              ['Ưu tiên', 'Can thiệp của ca đang mở trước xác minh'],
+              ['Không tính', 'Câu kiểm chứng'],
+              ['Đã đầy', 'Dời sang buổi kế tiếp còn trống'],
+            ],
+          },
+          who: 'Learning Engine (3.4 giữ; 3.6 đánh dấu đã giao)', use: ['3.6 Trả lời điểm chạm', 'Điểm chạm CANTHIEP7'] },
+        { id: 'done', group: 'le', x: 2, y: 1, name: 'Mức hoàn thành gói', table: 'Learning Engine',
+          meaning: 'Học sinh đã làm gói đến đâu.',
+          fields: [['Ca, gói, buổi, mã theo dõi', ''], ['Trạng thái', 'Đã làm / Để sau / vắng'], ['Đạt chuẩn (gói 5)', 'Đúng hết, trong giờ, không hiện mẹo']],
+          who: 'Learning Engine (3.8)', use: ['3.8 Chốt "cô đã…"'] },
+      ],
+      rels: [
+        ['ctb', 'case', 'mở ca'],
+        ['group', 'case', 'nhóm'],
+        ['case', 'slot', 'giữ slot'],
+        ['case', 'done', 'hoàn thành'],
+      ],
+      flowData: [
+        ['3.5 Hệ thống sản phẩm → Learning Engine', 'Yêu cầu tại điểm chạm: học sinh, buổi, điểm chạm.'],
+        ['3.6 Learning Engine → Hệ thống sản phẩm', 'Bộ câu + cách hiển thị + mã theo dõi, hoặc "không có".'],
+        ['3.7 Hệ thống sản phẩm → LPS → Learning Engine', 'Dữ liệu trả lời và trạng thái hiển thị, kèm mã theo dõi (Bước 1).'],
+        ['3.8 Learning Engine', 'Mức hoàn thành gói → chốt "cô đã…".'],
+      ],
+    },
+    {
+      id: 4, name: 'Bước 4 · Kiểm chứng',
+      goal: 'Sau can thiệp, đo xem học sinh đã hết lỗi đã chẩn đoán chưa và tự làm được không, ở 2 mốc theo buổi học. Đạt thì đóng ca, chốt mệnh đề "con tự làm được" và chuyển Học thuật duyệt.',
+      actors: 'Learning Engine, Hệ thống sản phẩm, Học sinh, LPS',
+      input: 'Ca đã chốt "cô đã…" (nhóm Can thiệp) hoặc ca nhóm Đối chứng (từ Bước 3); dữ liệu trả lời loại Kiểm chứng (qua Bước 1).',
+      output: 'Kết luận ca: đóng ca (chốt "con tự làm được" → chờ Học thuật duyệt), đổi gói (về Bước 3), chưa bền (luyện giãn cách), hoặc Hủy câu tiến bộ kèm lý do.',
+      lanes: ['LE', 'SP', 'HS', 'LPS'],
+      subs: [
+        { id: '4.1', lane: 'LE', col: 1, title: ['Lên lịch', 'mốc đo'], who: 'Learning Engine',
+          input: ['Ca cần kiểm chứng: gói đã dùng, buổi can thiệp (n), nhóm'],
+          process: ['<b>Chốt chặn:</b> nhóm Can thiệp chỉ vào kiểm chứng khi đã chốt "cô đã…"', 'Tính buổi đo theo bảng <b>Lịch mốc đo</b> (bên dưới)', 'Học sinh vắng đúng buổi đo → dời sang buổi kế tiếp (không tính là không làm)'],
+          output: ['Lịch kiểm chứng của ca: mốc, buổi đo, số câu'] },
+        { id: '4.2', lane: 'SP', col: 2, title: ['Hỏi tại điểm chạm', '"Giao BTVN"'], who: 'Hệ thống sản phẩm → Learning Engine',
+          input: ['Học sinh được giao BTVN của buổi'],
+          process: ['Khi tạo BTVN, Hệ thống sản phẩm hỏi Learning Engine: "học sinh này có câu kiểm chứng cho BTVN buổi này không?"', 'Cùng cơ chế hỏi – trả với các điểm chạm ở Bước 3'],
+          output: ['Yêu cầu tại điểm chạm "Giao BTVN"'] },
+        { id: '4.3', lane: 'LE', col: 3, title: ['Trả câu', 'kiểm chứng'], who: 'Learning Engine → Hệ thống sản phẩm',
+          input: ['Yêu cầu', 'Lịch kiểm chứng, ngân hàng câu loại Kiểm chứng, câu học sinh đã gặp'],
+          process: ['Áp chuỗi kiểm tra của điểm chạm "Giao BTVN" (xem phần Logic bên dưới)', 'Trả câu kiểm chứng + vị trí chèn ngẫu nhiên + thời gian cộng thêm, hoặc "không có"'],
+          output: ['Câu kiểm chứng chèn vào BTVN'],
+          rules: ['Câu kiểm chứng <b>không tính vào slot</b> của buổi (là đo lường, không phải can thiệp).'] },
+        { id: '4.4', lane: 'HS', col: 4, title: ['Làm BTVN', 'có câu kiểm chứng'], who: 'Học sinh',
+          input: ['BTVN có câu kiểm chứng'],
+          process: ['Câu kiểm chứng hiển thị như câu thường, <b>không gợi ý</b>', 'Học sinh không biết câu nào là câu kiểm chứng'],
+          output: ['Dữ liệu trả lời → LPS (Bước 1)'] },
+        { id: '4.5', lane: 'LPS', col: 5, title: ['Thu thập,', 'đẩy sang LE'], who: 'LPS → Learning Engine (Bước 1)',
+          input: ['Dữ liệu trả lời'],
+          process: ['LPS lưu, đẩy sang Learning Engine gần như tức thì', 'Learning Engine tra loại câu hỏi = Kiểm chứng → chuyển vào luồng Kiểm chứng'],
+          output: ['Lượt trả lời câu kiểm chứng'],
+          rules: ['Kết quả kiểm chứng <b>không</b> vào nhật ký nhóm lỗi (không làm sai lệch Chẩn đoán).'] },
+        { id: '4.6', lane: 'LE', col: 6, title: ['Đọc kết quả', 'theo bảng luật'], who: 'Learning Engine',
+          input: ['Lượt trả lời câu kiểm chứng: chỉ <b>lượt đầu</b>', 'Nhóm lỗi của ca'],
+          process: ['Đọc theo bảng luật của mốc tương ứng (bên dưới), xét từ trên xuống, dừng ở dòng đầu tiên khớp', 'Ghi kết quả vào lịch kiểm chứng; cập nhật ca và câu tiến bộ'],
+          output: ['Kết luận của mốc (xem các nhánh)'] },
+      ],
+      edges: [['4.1', '4.2'], ['4.2', '4.3'], ['4.3', '4.4'], ['4.4', '4.5'], ['4.5', '4.6']],
+      fanIn: { lane: 'LE', col: 0, to: '4.1', items: [
+        { qt: 'ct', title: 'Nhóm Can thiệp', sub: 'đã chốt "cô đã…"' },
+        { c: '--muted', t: '--soft', title: 'Nhóm Đối chứng', sub: 'từ 3.2' },
+      ] },
+      fanOut: { lane: 'LE', col: 7, from: '4.6', items: [
+        { qt: 'kc', title: 'Mốc 1 đạt', sub: '→ lên lịch mốc 2 (4.1)' },
+        { qt: 'ct', title: 'Mốc 1 chưa đạt lần 1', sub: '→ B3 đổi gói' },
+        { c: '--warn', t: '--warn-t', title: 'Mốc 2: chưa bền', sub: '→ buổi G, kiểm chứng lại' },
+        { qt: 'buoi', title: 'Đóng ca', sub: '→ chốt mệnh đề 3, duyệt' },
+        { c: '--hl', t: '--hl-t', title: 'Ngoại lệ / Hủy', sub: '→ Hủy CTB, ghi lý do' },
+        { c: '--muted', t: '--soft', title: 'Nhóm Đối chứng', sub: '→ Hủy CTB (đối chứng)' },
+      ] },
+      sections: [
+        { title: 'Lịch mốc đo', hint: 'Tính theo buổi học; buổi can thiệp gọi là buổi n. Số ngày tối thiểu và số câu là tham số cấu hình.', tables: [
+          { title: 'Khi nào đo, đo mấy câu', head: ['Trường hợp', 'Mốc 1', 'Mốc 2'], rows: [
+            ['Gói 6 (câu riêng game đầu giờ)', 'BTVN của chính buổi n', 'Buổi n+2 nếu cách buổi n ≥ D ngày; chưa đủ thì buổi n+3'],
+            ['Gói 5 (game 60 giây cuối BTVN)', 'BTVN buổi n+1', 'Như trên'],
+            ['Nhóm Đối chứng', '<b>Kiểm chứng luôn</b>: BTVN buổi kế tiếp sau khi mở ca (buổi này coi là buổi n)', 'Như trên'],
+            ['Đạt ngay, chưa bền', 'Buổi G (buổi kế tiếp sau mốc 2): luyện giãn cách 1 lượt bằng gói hiện tại', 'Kiểm chứng lại ở buổi G+2 nếu cách G ≥ D ngày; chưa đủ thì G+3'],
+            ['Số câu', 'Mốc 1: ít câu (tham số)', 'Mốc 2 / kiểm chứng lại: nhiều hơn (tham số)'],
+            ['Vai trò', 'Phát hiện sớm học sinh còn sai', '<b>Chỉ mốc 2 (hoặc kiểm chứng lại) là bằng chứng cho câu tiến bộ</b>'],
+          ] },
+        ] },
+        { title: 'Đọc kết quả theo bảng luật', hint: 'Chỉ dùng lượt đầu của câu kiểm chứng. <b>Trả lời sai bất kỳ câu kiểm chứng nào là tính chưa đạt</b>, không phân biệt sai vào lỗi nào. Xét từ trên xuống, dừng ở dòng đầu tiên khớp.', tables: [
+          { title: 'Mốc 1', head: ['#', 'Nếu', 'Kết quả'], rows: [
+            ['1', 'Học sinh không làm câu kiểm chứng', '<b>Ngoại lệ</b>: chuyển Cô trợ giảng; câu tiến bộ Hủy'],
+            ['2', 'Có câu trả lời sai', 'Chưa đạt lần 1 → <b>đổi gói</b> (5 ↔ 6), về Bước 3, đo lại từ mốc 1. Chưa đạt lần 2 → <b>Ngoại lệ</b>: đóng ca, chuyển Cô trợ giảng kèm hồ sơ ca; câu tiến bộ Hủy'],
+            ['3', 'Đúng tất cả', 'Chờ mốc 2 (về 4.1)'],
+          ] },
+          { title: 'Mốc 2', head: ['#', 'Nếu', 'Kết quả'], rows: [
+            ['1', 'Học sinh không làm câu kiểm chứng', '<b>Ngoại lệ</b>: chuyển Cô trợ giảng; câu tiến bộ Hủy'],
+            ['2', 'Có câu trả lời sai', '<b>Đạt ngay, chưa bền</b>: buổi G luyện giãn cách 1 lượt, kiểm chứng lại ở G+2 / G+3'],
+            ['3', 'Đúng tất cả', '<b>Đóng ca</b>: chốt "con tự làm được" → câu tiến bộ chờ Học thuật duyệt. Nhóm Đối chứng → câu tiến bộ Hủy (lý do: đối chứng)'],
+          ] },
+          { title: 'Kiểm chứng lại (sau buổi G)', head: ['#', 'Nếu', 'Kết quả'], rows: [
+            ['1', 'Học sinh không làm câu kiểm chứng', '<b>Ngoại lệ</b>; câu tiến bộ Hủy'],
+            ['2', 'Đúng tất cả', '<b>Đóng ca</b>: chốt "con tự làm được" → chờ Học thuật duyệt'],
+            ['3', 'Có câu trả lời sai', '<b>Hủy</b> câu tiến bộ, ghi lý do: kiểm chứng lại vẫn sai'],
+          ] },
+        ] },
+        { title: 'Logic Learning Engine trả câu tại điểm chạm "Giao BTVN"', hint: 'Đi qua phần chung của Bước 3 (đã làm điểm chạm này trong buổi chưa…), rồi chuỗi kiểm tra dưới đây.', tables: [
+          { title: 'Giao BTVN – Kiểm chứng (hỏi khi tạo BTVN)', head: ['#', 'Kiểm tra / việc làm', 'Không thoả thì'], rows: [
+            ['1', 'Học sinh có ca đang chờ mốc đo (mốc 1 / mốc 2 / kiểm chứng lại) mà buổi đo = buổi này? Áp cho cả nhóm Đối chứng', '"Không có"'],
+            ['2', 'Chọn câu loại <b>Kiểm chứng</b> đúng KC của ca (ưu tiên câu có đáp án nhiễu mang nhóm lỗi trong tổ hợp), học sinh chưa từng gặp, không phải câu đã chữa; số câu theo mốc', 'Không đủ câu → báo Học liệu; mốc dời sang buổi sau'],
+            ['3', 'Giới hạn số câu kiểm chứng / BTVN; nhiều ca cùng đến mốc → ưu tiên ca ở mốc 2', 'Ca còn lại dời sang BTVN buổi sau'],
+            ['4', 'Trả câu + vị trí chèn ngẫu nhiên trong toàn bài + thời gian cộng thêm cho mỗi câu. <b>Không tính vào slot</b>', '–'],
+          ] },
+          { title: 'Đưa câu kiểm chứng vào BTVN', plain: true, head: ['Quy tắc', 'Nội dung'], rows: [
+            ['Thêm, không thay', 'Thêm câu mới vào BTVN, không thay câu có sẵn; cộng thêm thời gian làm bài tương ứng'],
+            ['Vị trí', 'Ngẫu nhiên trong toàn bài, không cố định đầu hay cuối'],
+            ['Hiển thị', 'Như câu thường, không gợi ý; học sinh không biết đâu là câu kiểm chứng'],
+          ] },
+        ] },
+      ],
+      open: [
+        'Tham số cần cấu hình: số ngày tối thiểu D; số câu mốc 1, mốc 2; số câu kiểm chứng tối đa / BTVN; thời gian cộng thêm mỗi câu.',
+      ],
+
+      dataNote: 'Dữ liệu đi qua Bước 4. Ô viền nét đứt là dữ liệu có sẵn từ bước trước.',
+      groups: {
+        prev: { name: 'Có từ bước trước', c: '--cms', t: '--cms-t', ref: true },
+        le:   { name: 'Learning Engine', c: '--le', t: '--le-t' },
+      },
+      entities: [
+        { id: 'case', group: 'prev', x: 0, y: 0, name: 'Ca can thiệp', table: 'Bước 3',
+          meaning: 'Ca cần kiểm chứng.',
+          fields: [['HS, KC, tổ hợp lỗi, nhóm', ''], ['Gói, buổi can thiệp, số lần chưa đạt', '']],
+          who: 'Bước 3', use: ['4.1 Lên lịch', '4.6 Đổi gói / đóng ca'] },
+        { id: 'resp', group: 'prev', x: 0, y: 1, name: 'Lượt trả lời loại Kiểm chứng', table: 'Learning Engine (Bước 1)',
+          meaning: 'Câu trả lời của học sinh cho câu kiểm chứng.',
+          fields: [['Mã câu, phương án đã chọn, đúng/sai', ''], ['Lượt đầu', 'Chỉ lượt đầu được dùng'], ['Mã theo dõi', 'Gắn với lịch kiểm chứng']],
+          who: 'Bước 1', use: ['4.6 Đọc kết quả'] },
+        { id: 'sched', group: 'le', x: 1, y: 0, name: 'Lịch kiểm chứng', table: 'Learning Engine', star: 'mốc đo theo buổi',
+          meaning: 'Mỗi lần đo của ca: mốc nào, buổi nào, kết quả ra sao.',
+          fields: [['Ca, học sinh', ''], ['Mốc', 'Mốc 1 / mốc 2 / kiểm chứng lại'], ['Buổi đo', 'Dời khi học sinh vắng'], ['Số câu, câu đã giao', ''], ['Trạng thái', 'Đã lên lịch / đã giao / đã đo / dời'], ['Kết quả', 'Số câu đúng / số câu; dòng luật khớp']],
+          highlight: {
+            title: 'Kết quả mốc đo quyết định ca đi tiếp thế nào',
+            head: ['Kết quả', 'Ca đi tiếp'],
+            rows: [
+              ['Mốc 1 đạt', 'Lên lịch mốc 2'],
+              ['Mốc 1 chưa đạt lần 1', 'Đổi gói, về Bước 3'],
+              ['Mốc 2 chưa bền', 'Buổi G luyện giãn cách, kiểm chứng lại'],
+              ['Đúng tất cả (mốc 2 / kiểm chứng lại)', 'Đóng ca, chốt "con tự làm được"'],
+              ['Ngoại lệ, kiểm chứng lại vẫn sai', 'Câu tiến bộ Hủy, ghi lý do'],
+            ],
+          },
+          who: 'Learning Engine (4.1, 4.6)', use: ['4.3 Trả câu', '4.6 Đọc kết quả'] },
+        { id: 'ctb', group: 'le', x: 1, y: 1, name: 'Câu tiến bộ', table: 'Learning Engine',
+          meaning: 'Mệnh đề 3 "con tự làm được" chốt bằng kết quả mốc 2 (hoặc kiểm chứng lại).',
+          fields: [['Mệnh đề 3', 'Kết quả mốc 2: số câu đúng / số câu'], ['Trạng thái', 'Chờ Học thuật duyệt / Hủy'], ['Lý do hủy', 'Ngoại lệ / Đối chứng / Kiểm chứng lại vẫn sai']],
+          who: 'Learning Engine (4.6)', use: ['Quản lý câu tiến bộ: Học thuật duyệt'] },
+      ],
+      rels: [
+        ['case', 'sched', 'lên lịch'],
+        ['resp', 'sched', 'kết quả'],
+        ['sched', 'ctb', 'đóng ca → mệnh đề 3'],
+      ],
+      flowData: [
+        ['4.2 Hệ thống sản phẩm → Learning Engine', 'Yêu cầu tại điểm chạm "Giao BTVN".'],
+        ['4.3 Learning Engine → Hệ thống sản phẩm', 'Câu kiểm chứng + vị trí chèn + thời gian cộng thêm, hoặc "không có".'],
+        ['4.5 LPS → Learning Engine', 'Dữ liệu trả lời câu kiểm chứng (qua Bước 1).'],
+        ['4.6 → Bước 3 / Quản lý câu tiến bộ', 'Đổi gói; hoặc câu tiến bộ chờ duyệt / Hủy.'],
+      ],
+    },
+    {
+      id: 9, name: 'Quản lý câu tiến bộ',
+      goal: 'Mỗi HS × KC có tối đa 1 câu tiến bộ đang chạy. Câu được tạo dạng bản nháp khi xác lập tổ hợp lỗi, chốt dần 3 mệnh đề qua các bước, làm chốt chặn cho bước sau, rồi qua Học thuật duyệt.',
+      actors: 'Learning Engine, Học thuật (người duyệt)',
+      input: 'Tổ hợp lỗi đã khoá (Bước 2); kết quả can thiệp (Bước 3); kết quả kiểm chứng (Bước 4).',
+      output: 'Câu tiến bộ Hoàn tất (Học thuật đã duyệt), hoặc Hủy.',
+      lanes: ['LE', 'REV'],
+      subs: [
+        { id: 'C.1', lane: 'LE', col: 0, title: ['Tạo bản nháp', '"con vướng ở [KC]"'], who: 'Learning Engine, cuối Bước 2',
+          input: ['HS × KC vừa xác lập tổ hợp lỗi (đã khoá)'],
+          process: ['Tạo câu tiến bộ dạng bản nháp cho HS × KC', 'Chốt mệnh đề 1 <b>"con vướng ở [KC]"</b>', 'Lưu kèm tổ hợp lỗi đã khoá để Bước 3 chọn can thiệp'],
+          output: ['Bản nháp – đã chốt mệnh đề 1'],
+          rules: ['<b>Chốt chặn:</b> chỉ khi có bản nháp đã chốt mệnh đề 1 mới được mở ca can thiệp. Mỗi HS × KC chỉ có 1 câu đang chạy.'] },
+        { id: 'C.2', lane: 'LE', col: 1, title: ['Chốt', '"cô đã…"'], who: 'Learning Engine, cuối Bước 3',
+          input: ['Can thiệp đã hoàn thành: gói, kênh, mức hoàn thành'],
+          process: ['Chốt mệnh đề 2 "cô đã…" theo can thiệp thực sự diễn ra', 'Ghi <b>tất cả các gói đã can thiệp</b>: đổi gói (chưa đạt lần 1) thì thêm gói mới, giữ gói cũ'],
+          output: ['Bản nháp – đã chốt mệnh đề 1, 2'],
+          rules: ['<b>Chốt chặn:</b> chỉ khi đã chốt mệnh đề 2 (can thiệp xong) mới được kiểm chứng.'] },
+        { id: 'C.3', lane: 'LE', col: 2, title: ['Chốt', '"con tự làm được"'], who: 'Learning Engine, cuối Bước 4',
+          input: ['Kết quả kiểm chứng đạt (mốc 2 hoặc kiểm chứng lại)'],
+          process: ['Chốt mệnh đề 3 bằng kết quả mốc 2 (hoặc kiểm chứng lại): lượt đầu, không gợi ý, đúng tất cả', 'Đủ 3 mệnh đề → chuyển Chờ duyệt'],
+          output: ['Câu tiến bộ chờ duyệt'] },
+        { id: 'C.4', lane: 'REV', col: 3, title: ['Học thuật', 'duyệt'], who: 'Học thuật',
+          input: ['Câu tiến bộ đủ 3 mệnh đề, kèm bằng chứng từng mệnh đề'],
+          process: ['Học thuật xem câu và bằng chứng từng mệnh đề', 'Duyệt → <b>Hoàn tất</b>', 'Từ chối → <b>Hủy</b> câu tiến bộ'],
+          output: ['Câu tiến bộ Hoàn tất, hoặc Hủy nếu bị từ chối'] },
+      ],
+      edges: [['C.1', 'C.2'], ['C.2', 'C.3'], ['C.3', 'C.4']],
+      exit: { lane: 'REV', col: 4, title: ['Hoàn tất'], from: 'C.4',
+        detail: ['Câu tiến bộ hoàn tất cho HS × KC; sau đó nếu học sinh lại vướng ở KC này thì mở câu mới', 'Gửi phụ huynh nằm ngoài phạm vi'] },
+      states: {
+        title: 'Trạng thái của câu tiến bộ',
+        head: ['Trạng thái', 'Khi nào', 'Mệnh đề đã chốt'],
+        rows: [
+          ['Bản nháp', 'Xác lập tổ hợp lỗi (Bước 2)', '"con vướng ở…"'],
+          ['Đang can thiệp → đã chốt hỗ trợ', 'Can thiệp xong (Bước 3)', '+ "cô đã…"'],
+          ['Chờ duyệt', 'Kiểm chứng đạt (Bước 4)', '+ "con tự làm được"'],
+          ['Hoàn tất', 'Học thuật duyệt', 'Đủ 3 mệnh đề'],
+          ['Hủy', 'Ngoại lệ (chuyển TA); nhóm Đối chứng (sau kiểm chứng); kiểm chứng lại vẫn sai; hoặc Học thuật từ chối', 'Giữ nguyên phần đã chốt để tra cứu; ghi lý do'],
+        ],
+      },
+      open: [
+        'Học thuật duyệt từng câu hay theo lô?',
+        'Câu tiến bộ đã Hủy: khi nào được mở câu mới cho cùng HS × KC?',
+      ],
+
+      dataNote: 'Dữ liệu quản lý câu tiến bộ, lưu tại Learning Engine theo HS × KC.',
+      groups: {
+        prev: { name: 'Từ các bước', c: '--cms', t: '--cms-t', ref: true },
+        le:   { name: 'Learning Engine', c: '--le', t: '--le-t' },
+      },
+      entities: [
+        { id: 'log', group: 'prev', x: 0, y: 0, name: 'Nhật ký nhóm lỗi', table: 'Bước 2',
+          meaning: 'Nguồn suy ra tổ hợp lỗi.',
+          fields: [['Nhóm lỗi, nguồn, buổi, bằng chứng', '']],
+          who: 'Bước 2', use: ['C.1 Bằng chứng mệnh đề 1'] },
+        { id: 'case', group: 'prev', x: 0, y: 1, name: 'Ca can thiệp', table: 'Bước 3',
+          meaning: 'Gói, kênh, mức hoàn thành.',
+          fields: [['Gói, mức hoàn thành', '']],
+          who: 'Bước 3', use: ['C.2 Bằng chứng mệnh đề 2'] },
+        { id: 'verify', group: 'prev', x: 0, y: 2, name: 'Kết quả kiểm chứng', table: 'Bước 4',
+          meaning: 'Kết quả mốc 2 / kiểm chứng lại.',
+          fields: [['Số câu đúng / số câu, lượt đầu', '']],
+          who: 'Bước 4', use: ['C.3 Bằng chứng mệnh đề 3'] },
+        { id: 'ctb', group: 'le', x: 1, y: 1, name: 'Câu tiến bộ', table: 'Learning Engine · theo HS × KC', star: '1 câu đang chạy',
+          meaning: 'Câu được lắp dần qua 3 mệnh đề; mỗi mệnh đề có bằng chứng riêng.',
+          fields: [['Học sinh, KC', 'Tối đa 1 câu đang chạy mỗi HS × KC'], ['Tổ hợp lỗi (khoá)', 'Mã chính, mã phụ, bước Newman'], ['Mệnh đề 1 "con vướng ở [KC]"', 'KC'], ['Mệnh đề 2 "cô đã…"', 'Tất cả các gói đã can thiệp, kênh, mức hoàn thành'], ['Mệnh đề 3 "con tự làm được"', 'Kết quả mốc 2, thời điểm'], ['Trạng thái', 'Bản nháp / Chờ duyệt / Hoàn tất / Hủy'], ['Học thuật duyệt, thời điểm duyệt', ''], ['Lý do hủy', 'Ngoại lệ / Đối chứng / Kiểm chứng lại vẫn sai / Học thuật từ chối']],
+          highlight: {
+            title: 'Trạng thái của câu tiến bộ',
+            head: ['Trạng thái', 'Khi nào'],
+            rows: [
+              ['Bản nháp', 'Xác lập tổ hợp lỗi → chốt "con vướng ở…"; can thiệp xong → chốt "cô đã…"'],
+              ['Chờ duyệt', 'Kiểm chứng đạt → chốt "con tự làm được"'],
+              ['Hoàn tất', 'Học thuật duyệt'],
+              ['Hủy', 'Ngoại lệ; nhóm Đối chứng sau kiểm chứng; kiểm chứng lại vẫn sai; hoặc Học thuật từ chối'],
+            ],
+          },
+          who: 'Learning Engine', use: ['Chốt chặn cho Bước 3, Bước 4', 'Học thuật duyệt'] },
+        { id: 'history', group: 'le', x: 2, y: 1, name: 'Lịch sử câu tiến bộ', table: 'Learning Engine · theo HS × KC',
+          meaning: 'Các câu đã Hoàn tất hoặc Hủy của HS × KC. Sau khi một câu kết thúc, học sinh lại vướng thì mở câu mới.',
+          fields: [['Câu tiến bộ, trạng thái cuối, thời điểm', '']],
+          who: 'Learning Engine', use: ['Tra cứu, đếm số câu đạt chuẩn (North Star)'] },
+      ],
+      rels: [
+        ['log', 'ctb', 'mệnh đề 1'],
+        ['case', 'ctb', 'mệnh đề 2'],
+        ['verify', 'ctb', 'mệnh đề 3'],
+        ['ctb', 'history', 'kết thúc'],
+      ],
+    },
+  ];
+
+  const state = { step: 0, pos: 0 };
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); Object.assign(e, attrs); if (text != null) e.textContent = text; return e; };
+  const list = items => { const ul = el('ul'); items.forEach(i => { const li = el('li'); li.innerHTML = i; ul.appendChild(li); }); return ul; };
+
+  function drawTabs() {
+    $('tabs').replaceChildren(...STEPS.map(s => {
+      const b = el('button', { type: 'button', className: 'tab', disabled: !s.subs }, s.name + (s.subs ? '' : ' (chưa mô tả)'));
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', state.step === s.id);
+      b.onclick = () => { state.step = s.id; state.pos = 0; render(); };
+      return b;
+    }));
+  }
+
+  function drawSummary(s) {
+    $('summary').replaceChildren(...[['Mục tiêu', s.goal], ['Tác nhân', s.actors], ['Input', s.input], ['Output', s.output]].map(([h, p]) => {
+      const d = el('div'); d.append(el('h3', {}, h), el('p', {}, p)); return d;
+    }));
+  }
+
+  // ——— Sơ đồ chia làn ———
+  const LW = 130, CW = 136, BW = 112, BH = 62, LH = 112, TOP = 8, FH = 46, FG = 8, FP = 14, FW = 128, FOUT = 40;
+  const fanColor = it => it.qt ? QT.find(x => x.k === it.qt) : { k: it.c.replace(/^--/, ''), c: it.c, t: it.t };
+  const marker = (id, color) => '<marker id="' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(' + color + ')"/></marker>';
+  function drawLane(s) {
+    const lanes = s.lanes;
+    const fans = [s.fanIn, s.fanOut].filter(Boolean);
+    const cols = Math.max(...s.subs.map(x => x.col), s.exit ? s.exit.col : 0, ...fans.map(f => f.col)) + 1;
+    // Làn có ô tách theo loại câu hỏi thì cao hơn
+    const laneH = lanes.map(l => Math.max(LH, ...fans.filter(f => f.lane === l).map(f => f.items.length * FH + (f.items.length - 1) * FG + FP * 2)));
+    const laneTop = laneH.map((_, i) => TOP + laneH.slice(0, i).reduce((a, b) => a + b, 0));
+    const W = LW + cols * CW + 10 + (s.fanOut ? FOUT : 0), H = laneTop[lanes.length - 1] + laneH[lanes.length - 1] + 8;
+    const svg = $('lane'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const pos = (lane, col) => { const i = lanes.indexOf(lane); return { x: LW + col * CW + (CW - BW) / 2, y: laneTop[i] + (laneH[i] - BH) / 2 }; };
+    const cur = s.subs[state.pos];
+    let g = '<defs>' + marker('ah', '--muted') + marker('ahc', '--accent') + [...new Map([...QT, ...fans.flatMap(f => f.items).filter(it => !it.qt).map(fanColor)].map(q => [q.k, q])).values()].map(q => marker('ah-' + q.k, q.c)).join('') + '</defs>';
+    lanes.forEach((l, i) => {
+      const y = laneTop[i];
+      g += '<rect class="lane-bg" x="0" y="' + y + '" width="' + W + '" height="' + laneH[i] + '" fill="' + (i % 2 ? 'var(--paper)' : 'var(--soft)') + '"/>';
+      g += '<text class="lane-name" x="12" y="' + (y + laneH[i] / 2 + 4) + '" fill="var(' + LANES[l].c + ')">' + LANES[l].name + '</text>';
+    });
+    // Ô tách theo loại câu hỏi
+    const fanPos = f => { const i = lanes.indexOf(f.lane), n = f.items.length, h = n * FH + (n - 1) * FG;
+      const y0 = laneTop[i] + (laneH[i] - h) / 2;
+      return f.items.map((_, k) => ({ x: LW + f.col * CW + (CW - FW) / 2 + (f === s.fanOut ? FOUT : 0), y: y0 + k * (FH + FG) })); };
+    const drawFan = (f, dir) => {
+      const P = fanPos(f), T = pos(s.subs.find(x => x.id === (dir === 'in' ? f.to : f.from)).lane, s.subs.find(x => x.id === (dir === 'in' ? f.to : f.from)).col);
+      const hot = cur && cur.id === (dir === 'in' ? f.to : f.from);
+      f.items.forEach((it, k) => {
+        const q = fanColor(it), p = P[k];
+        const ty = T.y + BH / 2 + (k - (f.items.length - 1) / 2) * 9;
+        let d;
+        // Mỗi đường rẽ ở một cột dọc riêng để không chồng lên nhau và không cắt nhau
+        // Xếp hạng theo độ lệch dọc giữa ô và điểm nối: lệch càng xa thì rẽ càng gần ô nhánh (in) / càng gần ô nguồn (out)
+        const offs = f.items.map((_, j) => Math.abs(P[j].y + FH / 2 - (T.y + BH / 2 + (j - (f.items.length - 1) / 2) * 9)));
+        const order = [...offs.keys()].sort((a, b) => offs[a] - offs[b]);
+        const far = Math.max(f.items.length - 1, 1), dist = order.indexOf(k);
+        if (dir === 'in') {
+          const g0 = p.x + FW + 5, g1 = T.x - 8, mx = g0 + (g1 - g0) * (dist / far) * 0.9;
+          d = 'M' + (p.x + FW) + ',' + (p.y + FH / 2) + ' L' + mx + ',' + (p.y + FH / 2) + ' L' + mx + ',' + ty + ' L' + (T.x - 2) + ',' + ty;
+        } else {
+          const g0 = T.x + BW + 8, g1 = p.x - 10, mx = g0 + (g1 - g0) * (1 - dist / far) * 0.9;
+          d = 'M' + (T.x + BW) + ',' + ty + ' L' + mx + ',' + ty + ' L' + mx + ',' + (p.y + FH / 2) + ' L' + (p.x - 2) + ',' + (p.y + FH / 2);
+        }
+        g += '<path d="' + d + '" fill="none" stroke="var(' + q.c + ')" stroke-width="' + (hot ? 2.8 : 1.8) + '" marker-end="url(#ah-' + q.k + ')"/>';
+        g += '<g><rect x="' + p.x + '" y="' + p.y + '" width="' + FW + '" height="' + FH + '" rx="8" fill="var(' + q.t + ')" stroke="var(' + q.c + ')" stroke-width="' + (hot ? 2.5 : 1.5) + '"/>' +
+          '<text x="' + (p.x + FW / 2) + '" y="' + (p.y + 19) + '" text-anchor="middle" font-size="12" font-weight="700" fill="var(' + q.c + ')">' + it.title + '</text>' +
+          '<text x="' + (p.x + FW / 2) + '" y="' + (p.y + 35) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)">' + it.sub + '</text></g>';
+      });
+    };
+    if (s.fanIn) drawFan(s.fanIn, 'in');
+    if (s.fanOut) drawFan(s.fanOut, 'out');
+    const boxes = Object.fromEntries(s.subs.map(x => [x.id, pos(x.lane, x.col)]));
+    if (s.exit) boxes.exit = pos(s.exit.lane, s.exit.col);
+    const edges = [...s.edges]; if (s.exit) edges.push([s.exit.from, 'exit']);
+    for (const [a, b, label, kind] of edges) {
+      const A = boxes[a], B = boxes[b];
+      const isCur = cur && (b === cur.id) && kind !== 'back';
+      let d, lx, ly;
+      if (kind === 'skip') {
+        const x1 = A.x + BW / 2, x2 = B.x + BW / 2, top = Math.min(A.y, B.y) - 22;
+        d = 'M' + x1 + ',' + A.y + ' C' + x1 + ',' + top + ' ' + x2 + ',' + top + ' ' + x2 + ',' + (B.y - 2);
+        lx = (x1 + x2) / 2; ly = top + 4;
+      } else if (kind === 'back') {
+        d = 'M' + (A.x + BW / 2 - 14) + ',' + A.y + ' C' + (A.x + BW / 2 - 14) + ',' + (A.y - 26) + ' ' + (B.x + BW / 2 + 14) + ',' + (B.y + BH + 26) + ' ' + (B.x + BW / 2 + 14) + ',' + (B.y + BH + 2);
+        lx = B.x + BW / 2 - 4; ly = B.y + BH + 24;
+      } else if (A.y === B.y) {
+        d = 'M' + (A.x + BW) + ',' + (A.y + BH / 2) + ' L' + (B.x - 2) + ',' + (B.y + BH / 2);
+      } else {
+        const mx = A.x + BW + (B.x - A.x - BW) / 2;
+        d = 'M' + (A.x + BW) + ',' + (A.y + BH / 2) + ' L' + mx + ',' + (A.y + BH / 2) + ' L' + mx + ',' + (B.y + BH / 2) + ' L' + (B.x - 2) + ',' + (B.y + BH / 2);
+      }
+      g += '<path class="edge' + (isCur ? ' cur' : '') + (kind === 'back' || kind === 'skip' ? ' back' : '') + '" d="' + d + '" marker-end="url(#' + (isCur ? 'ahc' : 'ah') + ')"/>';
+      if (label) g += '<text class="elabel" x="' + lx + '" y="' + ly + '" text-anchor="' + (kind === 'skip' ? 'middle' : 'end') + '"' + (kind === 'skip' ? ' font-weight="600"' : '') + '>' + label + '</text>';
+    }
+    const box = (key, p, lane, num, title, idx, isExit) => {
+      const L = LANES[lane], on = idx === state.pos && !isExit;
+      return '<g class="box' + (on ? ' cur' : '') + '" data-i="' + idx + '" tabindex="' + (isExit ? -1 : 0) + '" role="button" aria-label="' + (num ? num + ' ' : '') + title.join(' ') + '">' +
+        '<rect x="' + p.x + '" y="' + p.y + '" width="' + BW + '" height="' + BH + '" rx="9" fill="' + (isExit ? 'var(--paper)' : 'var(' + L.t + ')') + '" stroke="var(' + L.c + ')"' + (isExit ? ' stroke-dasharray="4 3"' : '') + '/>' +
+        (num ? '<text class="num" x="' + (p.x + 8) + '" y="' + (p.y + 15) + '" fill="var(' + L.c + ')">' + num + '</text>' : '') +
+        title.map((t, k) => '<text x="' + (p.x + BW / 2) + '" y="' + (p.y + (num ? 33 : 28) + k * 15) + '" text-anchor="middle" fill="var(--ink)">' + t + '</text>').join('') + '</g>';
+    };
+    s.subs.forEach((x, i) => { g += box(x.id, boxes[x.id], x.lane, x.id, x.title, i, false); });
+    if (s.exit) g += box('exit', boxes.exit, s.exit.lane, '', s.exit.title, -1, true);
+    svg.innerHTML = g;
+    svg.querySelectorAll('.box').forEach(b => {
+      const i = Number(b.dataset.i); if (i < 0) return;
+      b.onclick = () => { state.pos = i; render(); };
+      b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); state.pos = i; render(); } };
+    });
+  }
+
+  function drawDetail(s) {
+    const x = s.subs[state.pos];
+    const d = $('detail');
+    d.replaceChildren(el('h2', {}, x.id + ' · ' + x.title.join(' ')), el('p', { className: 'who' }, x.who));
+    const io = el('div', { className: 'io' });
+    [['Input', x.input], ['Xử lý', x.process], ['Output', x.output]].forEach(([h, items]) => {
+      const sec = el('section'); sec.append(el('h3', {}, h), list(items)); io.appendChild(sec);
+    });
+    d.appendChild(io);
+    if (x.rules) { const r = el('div', { className: 'rules' }); r.innerHTML = '<b>Luật:</b> ' + x.rules.join(' '); d.appendChild(r); }
+    for (const tb of [x.table, ...(x.tables || [])].filter(Boolean)) {
+      const hb = el('div', { className: 'hl' + (tb.plain ? ' plain' : '') });
+      hb.appendChild(el('h4', {}, (tb.plain ? '' : '★ ') + tb.title));
+      const ht = el('table');
+      const hr = el('tr'); tb.head.forEach(h => hr.appendChild(el('th', {}, h))); ht.appendChild(hr);
+      tb.rows.forEach(r => { const tr = el('tr'); r.forEach((v, i) => { const td = i === 0 ? qtCell(el('td', { className: 'k' }, v), v) : el('td'); if (i > 0) td.innerHTML = v; tr.appendChild(td); }); ht.appendChild(tr); });
+      hb.appendChild(ht); d.appendChild(hb);
+    }
+    if (state.pos === s.subs.length - 1 && s.exit) {
+      const r = el('div', { className: 'rules' }); r.innerHTML = '<b>Sau bước này:</b> ' + s.exit.detail.join(' · '); d.appendChild(r);
+    }
+    $('pos').textContent = 'Bước con ' + (state.pos + 1) + ' / ' + s.subs.length;
+  }
+
+  function drawOpen(s) {
+    const o = $('open');
+    o.replaceChildren(el('h3', { style: 'margin:0 0 6px;font-size:1rem' }, 'Chỗ còn mở'), list(s.open || ['Không có.']));
+  }
+
+  // ——— Thông tin dữ liệu: sơ đồ quan hệ + thẻ mô tả từng đối tượng ———
+  const EW = 210, EH = 56, EX = 270, EY = 118, EP = 24;
+  function drawData(s) {
+    const box = $('data');
+    if (!s.entities) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    const cols = Math.max(...s.entities.map(e => e.x)) + 1, rows = Math.max(...s.entities.map(e => e.y)) + 1;
+    const W = EP * 2 + (cols - 1) * EX + EW, H = EP * 2 + (rows - 1) * EY + EH + 10;
+    const P = Object.fromEntries(s.entities.map(e => [e.id, { x: EP + e.x * EX, y: EP + e.y * EY }]));
+    const C = id => ({ x: P[id].x + EW / 2, y: P[id].y + EH / 2 });
+    const edgePt = (c, o) => {
+      const dx = o.x - c.x, dy = o.y - c.y;
+      const k = Math.min((EW / 2) / Math.abs(dx || 1e-9), (EH / 2) / Math.abs(dy || 1e-9));
+      return { x: c.x + dx * k, y: c.y + dy * k };
+    };
+    let g = '';
+    for (const [a, b, label] of s.rels) {
+      if (a === b) {
+        const p = P[a];
+        const x1 = p.x + EW - 40, y1 = p.y + EH, x2 = p.x + EW, y2 = p.y + EH - 16;
+        g += '<path class="rel" d="M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + 30) + ' ' + (x2 + 34) + ',' + (y2 + 26) + ' ' + x2 + ',' + y2 + '"/>';
+        g += '<text class="rlabel" x="' + (x2 + 6) + '" y="' + (y1 + 22) + '">' + label + '</text>';
+        continue;
+      }
+      const A = edgePt(C(a), C(b)), B = edgePt(C(b), C(a));
+      g += '<line class="rel" x1="' + A.x + '" y1="' + A.y + '" x2="' + B.x + '" y2="' + B.y + '"/>';
+      if (label) {
+        const vertical = Math.abs(A.x - B.x) < 1;
+        g += '<text class="rlabel" x="' + ((A.x + B.x) / 2 + (vertical ? 6 : 0)) + '" y="' + ((A.y + B.y) / 2 - (vertical ? -4 : 5)) + '" text-anchor="' + (vertical ? 'start' : 'middle') + '">' + label + '</text>';
+      }
+    }
+    for (const e of s.entities) {
+      const gr = s.groups[e.group], p = P[e.id];
+      g += '<g class="ent' + (state.ent === e.id ? ' cur' : '') + '" data-id="' + e.id + '" tabindex="0" role="button" aria-label="' + e.name + '">' +
+        '<rect x="' + p.x + '" y="' + p.y + '" width="' + EW + '" height="' + EH + '" rx="9" fill="var(' + (gr.ref ? '--paper' : gr.t) + ')" stroke="var(' + gr.c + ')"' + (gr.ref ? ' stroke-dasharray="5 4"' : '') + '/>' +
+        '<text x="' + (p.x + EW / 2) + '" y="' + (p.y + 24) + '" text-anchor="middle" fill="var(--ink)" font-weight="600">' + e.name + '</text>' +
+        '<text class="sub" x="' + (p.x + EW / 2) + '" y="' + (p.y + 42) + '" text-anchor="middle">' + e.table.replace(/ \(.*?\)/g, '').replace(/ \+.*/, '') + '</text>' +
+        (e.star ? '<rect x="' + (p.x + EW - 104) + '" y="' + (p.y - 11) + '" width="112" height="20" rx="10" fill="var(--warn)"/><text x="' + (p.x + EW - 48) + '" y="' + (p.y + 3) + '" text-anchor="middle" fill="var(--paper)" font-size="11" font-weight="700">★ ' + e.star + '</text>' : '') + '</g>';
+    }
+
+    box.replaceChildren(el('h2', {}, 'Thông tin dữ liệu'), el('p', { className: 'hint' }, s.dataNote));
+    const wrap = el('div', { className: 'scroll' });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'er'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Quan hệ giữa các đối tượng dữ liệu');
+    svg.innerHTML = g; wrap.appendChild(svg); box.appendChild(wrap);
+    const lg = el('div', { className: 'legend' });
+    Object.values(s.groups).forEach(gr => { const sp = el('span'); const i = el('i'); i.style.background = 'var(' + gr.t + ')'; i.style.borderColor = 'var(' + gr.c + ')'; sp.append(i, gr.name); lg.appendChild(sp); });
+    box.appendChild(lg);
+
+    const cards = el('div', { className: 'ents' });
+    for (const e of [...s.entities].sort((a, b) => Number(!!b.highlight) - Number(!!a.highlight))) {
+      const c = el('article', { className: 'entc' + (state.ent === e.id ? ' cur' : ''), id: 'ent-' + e.id });
+      c.style.borderLeftColor = 'var(' + s.groups[e.group].c + ')';
+      c.append(el('h3', {}, e.name), el('div', { className: 'tbl' }, e.table), el('p', {}, e.meaning));
+      const t = el('table', { className: 'fields' });
+      e.fields.forEach(([f, note]) => { const tr = el('tr'); tr.append(el('td', {}, f), el('td', {}, note)); t.appendChild(tr); });
+      c.appendChild(t);
+      if (e.highlight) {
+        c.classList.add('wide');
+        const hb = el('div', { className: 'hl' });
+        hb.appendChild(el('h4', {}, '★ ' + e.highlight.title));
+        const ht = el('table');
+        const hr = el('tr'); e.highlight.head.forEach(h => hr.appendChild(el('th', {}, h))); ht.appendChild(hr);
+        e.highlight.rows.forEach(r => { const tr = el('tr'); r.forEach((v, i) => tr.appendChild(i === 0 ? qtCell(el('td', { className: 'k' }, v), v) : el('td', {}, v))); ht.appendChild(tr); });
+        hb.appendChild(ht);
+        c.appendChild(hb);
+      }
+      const dl = el('dl');
+      dl.append(el('dt', {}, 'Ai tạo'), el('dd', {}, e.who), el('dt', {}, 'Dùng ở'));
+      const dd = el('dd'); dd.appendChild(list(e.use)); dl.appendChild(dd);
+      c.appendChild(dl);
+      cards.appendChild(c);
+    }
+    box.appendChild(cards);
+
+    if (s.flowData) {
+      box.appendChild(el('h3', { style: 'margin:16px 0 6px;font-size:1rem' }, 'Dữ liệu đi qua luồng'));
+      const t = el('table', { className: 'fields' });
+      s.flowData.forEach(([a, b]) => { const tr = el('tr'); tr.append(el('td', {}, a), el('td', {}, b)); t.appendChild(tr); });
+      box.appendChild(t);
+    }
+
+    svg.querySelectorAll('.ent').forEach(n => {
+      const pick = () => { state.ent = n.dataset.id; drawData(s); $('ent-' + state.ent).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+      n.onclick = pick;
+      n.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } };
+    });
+  }
+
+  // ——— Timeline buổi học: hàng = loại câu hỏi, cột = phần của buổi ———
+  function drawTimeline(s) {
+    const box = $('tl'), T = s.timeline;
+    if (!T) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    const LBL = 120, PW = 150, BAND = 26, HEAD = 46, RH = 64, GAP = 18, LPSH = 44, IW = 132, IH = 46;
+    const W = LBL + T.phases.length * PW + 10;
+    const rowsTop = BAND + HEAD + 6;
+    const lpsY = rowsTop + QT.length * RH + GAP;
+    const H = lpsY + LPSH + 40;
+    const px = id => LBL + T.phases.findIndex(p => p.id === id) * PW;
+    let g = '<defs>' + QT.map(q => marker('tla-' + q.k, q.c)).join('') + marker('tla', '--muted') + '</defs>';
+    // dải nhóm thời gian
+    T.bands.forEach(([name, ids], i) => {
+      const x1 = px(ids[0]), x2 = px(ids[ids.length - 1]) + PW;
+      g += '<rect x="' + (x1 + 2) + '" y="2" width="' + (x2 - x1 - 4) + '" height="' + (BAND - 6) + '" rx="6" fill="var(--soft)" stroke="var(--rule)"/>' +
+        '<text x="' + ((x1 + x2) / 2) + '" y="' + (BAND - 9) + '" text-anchor="middle" font-size="12" font-weight="700" fill="var(--muted)">' + name + '</text>';
+    });
+    // đầu cột: phần của buổi + trục thời gian
+    T.phases.forEach((p, i) => {
+      const x = LBL + i * PW;
+      g += '<text x="' + (x + PW / 2) + '" y="' + (BAND + 18) + '" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">' + p.name + '</text>' +
+        '<text x="' + (x + PW / 2) + '" y="' + (BAND + 34) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)">' + p.when + '</text>' +
+        '<line x1="' + x + '" y1="' + (BAND + HEAD) + '" x2="' + x + '" y2="' + (lpsY + LPSH) + '" stroke="var(--rule)" stroke-dasharray="3 4"/>';
+    });
+    g += '<path d="M' + LBL + ',' + (BAND + HEAD) + ' L' + (W - 14) + ',' + (BAND + HEAD) + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#tla)"/>';
+    // hàng loại câu hỏi
+    QT.forEach((q, r) => {
+      const y = rowsTop + r * RH;
+      g += '<rect x="0" y="' + y + '" width="' + W + '" height="' + RH + '" fill="var(' + q.t + ')" opacity=".35"/>' +
+        '<text x="12" y="' + (y + RH / 2 + 5) + '" font-size="13" font-weight="700" fill="var(' + q.c + ')">' + q.name + '</text>';
+    });
+    // LPS
+    const BAR = T.bar || { name: 'LPS', c: '--lps', t: '--lps-t', text: 'Thu thập ngay khi học sinh làm xong · lưu nguyên vẹn · đẩy sang Learning Engine' };
+    g += '<rect x="' + LBL + '" y="' + lpsY + '" width="' + (W - LBL - 10) + '" height="' + LPSH + '" rx="8" fill="var(' + BAR.t + ')" stroke="var(' + BAR.c + ')"/>' +
+      '<text x="12" y="' + (lpsY + LPSH / 2 + 5) + '" font-size="13" font-weight="700" fill="var(' + BAR.c + ')">' + BAR.name + '</text>' +
+      '<text x="' + (LBL + 12) + '" y="' + (lpsY + LPSH / 2 + 5) + '" font-size="12.5" fill="var(--ink)">' + BAR.text + '</text>';
+    // các ô
+    T.items.forEach(it => {
+      const q = QT.find(x => x.k === it.qt), r = QT.indexOf(q);
+      const x = px(it.phase) + (PW - IW) / 2, y = rowsTop + r * RH + (RH - IH) / 2;
+      g += '<path d="M' + (x + IW / 2) + ',' + (y + IH) + ' L' + (x + IW / 2) + ',' + (lpsY - 2) + '" stroke="var(' + q.c + ')" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#tla-' + q.k + ')"/>' +
+        '<g><title>' + it.note + '</title><rect x="' + x + '" y="' + y + '" width="' + IW + '" height="' + IH + '" rx="8" fill="var(--paper)" stroke="var(' + q.c + ')" stroke-width="2"' + (it.phase === 'btlt' ? ' stroke-dasharray="5 4"' : '') + '/>' +
+        '<text x="' + (x + IW / 2) + '" y="' + (y + 19) + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(' + q.c + ')">' + it.title + '</text>' +
+        '<text x="' + (x + IW / 2) + '" y="' + (y + 35) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)">' + it.sub + '</text></g>';
+    });
+
+    box.replaceChildren(el('h2', { style: 'margin:0 0 4px;font-size:1.15rem' }, T.title), el('p', { className: 'lede', style: 'margin:0 0 10px' }, T.hint));
+    const wrap = el('div', { className: 'scroll' });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'tlsvg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Các loại câu hỏi trên timeline buổi học');
+    svg.innerHTML = g; wrap.appendChild(svg); box.appendChild(wrap);
+
+    const t = el('table', { className: 'fields tlt' });
+    const hr = el('tr'); ['Thời điểm', 'Phần', 'Loại câu hỏi', 'Khi nào có'].forEach(h => hr.appendChild(el('th', {}, h))); t.appendChild(hr);
+    T.items.forEach(it => {
+      const p = T.phases.find(x => x.id === it.phase), q = QT.find(x => x.k === it.qt);
+      const tr = el('tr');
+      tr.append(el('td', {}, p.name), el('td', {}, it.title), qtCell(el('td', {}, q.name), q.name), el('td', {}, it.note));
+      t.appendChild(tr);
+    });
+    box.appendChild(t);
+  }
+
+  // ——— Các mục mô tả thêm (bảng) ———
+  function drawSections(s) {
+    const box = $('sections');
+    box.replaceChildren(...(s.sections || []).map(sec => {
+      const c = el('section', { className: 'card' });
+      c.appendChild(el('h2', { style: 'margin:0 0 4px;font-size:1.15rem' }, sec.title));
+      if (sec.hint) c.appendChild(el('p', { className: 'lede', style: 'margin:0 0 10px' }, sec.hint));
+      for (const tb of sec.tables) {
+        const hb = el('div', { className: 'hl' + (tb.plain ? ' plain' : '') });
+        hb.appendChild(el('h4', {}, (tb.plain ? '' : '★ ') + tb.title));
+        const ht = el('table');
+        const hr = el('tr'); tb.head.forEach(h => hr.appendChild(el('th', {}, h))); ht.appendChild(hr);
+        tb.rows.forEach(r => { const tr = el('tr'); r.forEach((v, i) => { const td = i === 0 ? el('td', { className: 'k' }, v) : el('td'); if (i > 0) td.innerHTML = v; tr.appendChild(td); }); ht.appendChild(tr); });
+        hb.appendChild(ht); c.appendChild(hb);
+      }
+      return c;
+    }));
+  }
+
+  function render() {
+    const s = STEPS.find(x => x.id === state.step);
+    drawTabs(); drawSummary(s); drawLane(s); drawDetail(s); drawTimeline(s); drawSections(s); drawData(s); drawOpen(s);
+  }
+  const go = d => { const s = STEPS.find(x => x.id === state.step); state.pos = Math.max(0, Math.min(s.subs.length - 1, state.pos + d)); render(); };
+  $('next').onclick = () => go(1);
+  $('prev').onclick = () => go(-1);
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
+  render();
+})();
+</script>
+</body>
+</html>
